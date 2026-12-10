@@ -26,9 +26,16 @@ struct ContentView: View {
                     .disabled(pip.isActive || !pip.isPossible)
 
                 step(2, "Start the screen broadcast", "Tap the round button, then Start Broadcast. AimLine only reads the screen on your phone; nothing is uploaded.")
-                BroadcastButton().frame(width: 64, height: 64)
+                ZStack {
+                    Circle().fill(Color.white)
+                    Image(systemName: "record.circle").font(.system(size: 34)).foregroundStyle(.red)
+                    BroadcastButton().frame(width: 64, height: 64).opacity(0.02)
+                }
+                .frame(width: 64, height: 64)
+                Text("Or: Control Center → hold Screen Recording → AimLine → Start Broadcast")
+                    .font(.footnote).foregroundStyle(.secondary)
 
-                step(3, "Open the game", "The line updates each time the balls land. Aim to match the angle at the top of the floating window.")
+                step(3, "Open the game", "Drag the floating window below the board, over the Wave and Extra buttons, so it does not hide any blocks. The line updates each time the balls land.")
 
                 if let t = pip.lastUpdate {
                     Text("Last update from the screen reader: \(t.formatted(date: .omitted, time: .standard))")

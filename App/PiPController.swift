@@ -64,12 +64,12 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
         let size = CGSize(width: 400, height: 300)
         let f = UIGraphicsImageRendererFormat(); f.scale = 1
         return UIGraphicsImageRenderer(size: size, format: f).image { _ in
-            UIColor(red: 0.08, green: 0.10, blue: 0.20, alpha: 1).setFill()
+            UIColor(white: 0.09, alpha: 1).setFill()
             UIRectFill(CGRect(origin: .zero, size: size))
             let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 26, weight: .bold), .foregroundColor: UIColor.white]
             ("AimLine" as NSString).draw(at: CGPoint(x: 20, y: 100), withAttributes: a)
             let b: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 18), .foregroundColor: UIColor(white: 0.8, alpha: 1)]
-            ("Start the screen broadcast to begin." as NSString).draw(at: CGPoint(x: 20, y: 145), withAttributes: b)
+            ("Start the broadcast, then drag this window below the board." as NSString).draw(at: CGPoint(x: 20, y: 145), withAttributes: b)
         }
     }
 

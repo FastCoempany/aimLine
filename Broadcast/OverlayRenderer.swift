@@ -5,9 +5,9 @@ enum OverlayRenderer {
     static let width: CGFloat = 400
     static let header: CGFloat = 86
 
-    static let bg = UIColor(red: 0.08, green: 0.10, blue: 0.20, alpha: 1)
-    static let blockColor = UIColor(red: 0.35, green: 0.70, blue: 0.95, alpha: 1)
-    static let unknownBlockColor = UIColor(red: 0.45, green: 0.50, blue: 0.65, alpha: 1)
+    static let bg = UIColor(white: 0.09, alpha: 1)   // neutral grey: the detector ignores it
+    static let blockColor = UIColor(white: 0.36, alpha: 1)
+    static let unknownBlockColor = UIColor(white: 0.22, alpha: 1)
     static let lineColor = UIColor(red: 1.0, green: 0.25, blue: 0.85, alpha: 1)
 
     static func message(_ title: String, _ detail: String) -> UIImage {
@@ -70,13 +70,13 @@ enum OverlayRenderer {
                 path.move(to: first); pts.dropFirst().forEach { path.addLine(to: $0) }; path.close()
                 (b.hpKnown ? blockColor : unknownBlockColor).setFill(); path.fill()
                 let label = b.hpKnown ? "\(b.hp)" : "?"
-                drawCentered(label, in: CGRect(x: x0, y: y0, width: s, height: s), size: cell * 0.36, color: UIColor(red: 0.05, green: 0.1, blue: 0.2, alpha: 1))
+                drawCentered(label, in: CGRect(x: x0, y: y0, width: s, height: s), size: cell * 0.36, color: UIColor(white: 0.95, alpha: 1))
             }
             // +ball pickups.
             for e in plan.input.extraBalls {
                 let c = CGPoint(x: CGFloat(e.x) * cell, y: CGFloat(e.y) * cell)
                 let r = cell * 0.28
-                UIColor.orange.setStroke()
+                UIColor(white: 0.9, alpha: 1).setStroke()
                 let p = UIBezierPath(ovalIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)); p.lineWidth = 3; p.stroke()
                 drawCentered("+1", in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), size: cell * 0.26, color: .white)
             }
@@ -91,7 +91,7 @@ enum OverlayRenderer {
             // Launcher.
             if let lx = board.launchX {
                 let c = CGPoint(x: CGFloat(lx) * cell, y: cell * CGFloat(board.rows) - cell * 0.18)
-                UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1).setFill()
+                UIColor(white: 0.95, alpha: 1).setFill()
                 UIBezierPath(ovalIn: CGRect(x: c.x - cell * 0.18, y: c.y - cell * 0.18, width: cell * 0.36, height: cell * 0.36)).fill()
             }
         }

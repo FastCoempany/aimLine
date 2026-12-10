@@ -55,11 +55,13 @@ public struct DetectedBoard {
 }
 
 public enum BoardDetector {
-    static let other: UInt8 = 0, board: UInt8 = 1, ball: UInt8 = 2, ring: UInt8 = 3, white: UInt8 = 4, block: UInt8 = 5
+    static let other: UInt8 = 0, board: UInt8 = 1, ball: UInt8 = 2, ring: UInt8 = 3, white: UInt8 = 4, block: UInt8 = 5, hidden: UInt8 = 6
 
     @inline(__always) static func classify(r: Int, g: Int, b: Int) -> UInt8 {
-        let mx = max(r, max(g, b))
+        let mx = max(r, max(g, b)), mn = min(r, min(g, b))
         if mx < 80 && b > r + 15 { return board }
+        // AimLine's own floating window is drawn in neutral dark grey so it is never mistaken for the board.
+        if mx < 70 && mx - mn < 14 { return hidden }
         if r > 200 && g > 150 && g < 235 && b < 140 { return ball }
         if r > 170 && g > 70 && g < 150 && b < 110 { return ring }
         if r > 215 && g > 215 && b > 215 { return white }
@@ -132,7 +134,11 @@ public enum BoardDetector {
                 ]
                 let full = corner.filter { $0.value > 0.5 }.map { $0.key }
                 let empty = corner.filter { $0.value < 0.15 }.map { $0.key }
-                if empty.count == 1 && !full.isEmpty {
+                let covered = frac(hidden, ix0, iy0, ix0 + n, iy0 + n)
+                if covered > 0.2 {
+                    // Partly under the floating window: count it as a square block.
+                    cells.append(DetectedCell(row: r, col: c, kind: .square))
+                } else if empty.count == 1 && !full.isEmpty {
                     cells.append(DetectedCell(row: r, col: c, kind: .triangle(rightAngleAt: empty[0].opposite)))
                 } else if full.count >= 3 {
                     cells.append(DetectedCell(row: r, col: c, kind: .square))

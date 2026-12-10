@@ -40,7 +40,7 @@ final class Engine {
 
     func start() {
         sender.start()
-        send(OverlayRenderer.message("AimLine is watching", "Open the game. The best shot shows here when the balls are resting."), state: "start")
+        send(OverlayRenderer.message("AimLine is watching", "Open the game and drag this window below the board, over the buttons."), state: "start")
     }
 
     func stop() { sender.stop() }
