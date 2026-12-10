@@ -35,7 +35,10 @@ enum OverlayRenderer {
                 else { dir = String(format: "%.1f° left of straight up", r.angle - 90) }
                 let aimText = plan.landmark?.text ?? dir
                 draw(aimText, at: CGPoint(x: 14, y: 8), size: 24, weight: .heavy, color: lineColor, width: width - 28)
-                draw(plan.landmark == nil ? "" : dir, at: CGPoint(x: 14, y: 70), size: 16, weight: .semibold, color: .white)
+                let room = r.tolerance < 0.25 ? "precise shot, no room for error"
+                    : r.tolerance < 1 ? String(format: "precise shot, ±%.2g°", r.tolerance)
+                    : String(format: "forgiving, ±%.0f°", r.tolerance)
+                draw((plan.landmark == nil ? "" : dir + " · ") + room, at: CGPoint(x: 14, y: 70), size: 16, weight: .semibold, color: .white, width: width - 28)
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
                 draw(stats, at: CGPoint(x: 14, y: 94), size: 15, weight: .medium, color: UIColor(white: 0.85, alpha: 1))

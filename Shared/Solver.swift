@@ -56,11 +56,16 @@ public struct ShotResult {
     public var pickups: Int
     public var score: Double
     public var path: [Vec2]                // path of the first ball, launch point first
+    /// How far off the aim can be (degrees either side) and still do at least 90% as well.
+    public var tolerance: Double = 0
 }
 
 struct Edge {
     let block: Int
     let ax: Double, ay: Double, ex: Double, ey: Double, nx: Double, ny: Double
+    /// A block corner: (ax, ay) is the corner and the ball bounces off it as off a round post of the ball's radius,
+    /// so where exactly the ball clips the corner decides the bounce angle.
+    var isCorner = false
 }
 
 public enum Solver {
@@ -132,6 +137,16 @@ public enum Solver {
                 if dy > 0 { let t = (H - rad - y) / dy; if t > 0 && t < best { best = t; hit = -4 } }
                 for (k, e) in edges.enumerated() {
                     if hp[e.block] <= 0 { continue }
+                    if e.isCorner {
+                        let fx = x - e.ax, fy = y - e.ay
+                        let bq = fx * dx + fy * dy
+                        if bq >= 0 { continue }   // moving away from this corner
+                        let disc = bq * bq - (fx * fx + fy * fy - rad * rad)
+                        if disc < 0 { continue }
+                        let t = -bq - disc.squareRoot()
+                        if t > 1e-7 && t < best { best = t; hit = k }
+                        continue
+                    }
                     let dn = dx * e.nx + dy * e.ny
                     if dn >= 0 { continue }
                     let den = dx * e.ey - dy * e.ex
@@ -158,8 +173,13 @@ public enum Solver {
                 else if hit == -2 { dy = -dy }
                 else {
                     let e = edges[hit]
-                    let d = dx * e.nx + dy * e.ny
-                    dx -= 2 * d * e.nx; dy -= 2 * d * e.ny
+                    var nx = e.nx, ny = e.ny
+                    if e.isCorner {
+                        nx = (x - e.ax) / rad; ny = (y - e.ay) / rad
+                        let l = (nx * nx + ny * ny).squareRoot(); if l > 0 { nx /= l; ny /= l }
+                    }
+                    let d = dx * nx + dy * ny
+                    dx -= 2 * d * nx; dy -= 2 * d * ny
                     hp[e.block] -= 1
                     out.hitsPerBlock[e.block] += 1
                     out.damage += 1
@@ -181,14 +201,18 @@ public enum Solver {
     }
 
     static func buildEdges(_ input: SolverInput) -> [Edge] {
+        // Each block face is pushed out by the ball's radius; each corner becomes a round post of that radius.
+        let r = input.ballRadius
         var edges: [Edge] = []
         for (i, b) in input.blocks.enumerated() {
-            let poly = offset(polygon(for: b), by: input.ballRadius)
+            let poly = polygon(for: b)
             for k in 0..<poly.count {
                 let a = poly[k], c = poly[(k + 1) % poly.count]
                 let ex = c.x - a.x, ey = c.y - a.y
                 let len = (ex * ex + ey * ey).squareRoot()
-                edges.append(Edge(block: i, ax: a.x, ay: a.y, ex: ex, ey: ey, nx: ey / len, ny: -ex / len))
+                let nx = ey / len, ny = -ex / len
+                edges.append(Edge(block: i, ax: a.x + nx * r, ay: a.y + ny * r, ex: ex, ey: ey, nx: nx, ny: ny))
+                edges.append(Edge(block: i, ax: a.x, ay: a.y, ex: 0, ey: 0, nx: 0, ny: 0, isCorner: true))
             }
         }
         return edges
@@ -236,7 +260,15 @@ public enum Solver {
         let ang = angles[bestIndex]
         let o = outcomes.isEmpty ? run(ang) : outcomes[bestIndex]
         let pathRun = simulate(input, edges: edges, angle: ang, balls: 1, recordPath: true)
-        return ShotResult(angle: ang, damage: o.damage, kills: o.kills, pickups: o.pickups,
-                          score: bestScore, path: pathRun.path)
+        // Room for error: step outward 0.25° at a time while the shot still scores at least 90% as well.
+        let bestRaw = scoreOf(o)
+        func ok(_ a: Double) -> Bool { a >= input.minAngle && a <= input.maxAngle && scoreOf(run(a)) >= 0.9 * bestRaw }
+        var lo = 0.0, hi = 0.0
+        while lo < 3, ok(ang - lo - 0.25) { lo += 0.25 }
+        while hi < 3, ok(ang + hi + 0.25) { hi += 0.25 }
+        var result = ShotResult(angle: ang, damage: o.damage, kills: o.kills, pickups: o.pickups,
+                                score: bestScore, path: pathRun.path)
+        result.tolerance = min(lo, hi)
+        return result
     }
 }

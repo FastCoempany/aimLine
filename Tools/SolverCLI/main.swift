@@ -39,7 +39,7 @@ rec.boardAtRest(snap, blockCells: blockCells)
 if let e = emitted, let json = try? JSONEncoder().encode(e) {
     print("turn log bytes:", json.count, "frames:", e.frames.count, "cells:", e.before.cells.count, "unknown cells:", e.before.cells.filter { $0.kind == "unknown" }.count)
 } else { print("FAIL: recorder emitted nothing"); exit(5) }
-print("AIM:", plan.landmark?.text ?? "none")
+print("AIM:", plan.landmark?.text ?? "none", "| room for error ±", plan.result?.tolerance ?? -1)
 let t1 = Date()
 if let q = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, quick: true) {
     print(String(format: "QUICK angle=%.1f time=%.2fs aim: %@", q.result?.angle ?? -1, Date().timeIntervalSince(t1), q.landmark?.text ?? "none"))
