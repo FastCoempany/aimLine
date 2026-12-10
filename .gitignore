@@ -1,0 +1,7 @@
+AimLine.xcodeproj/
+build/
+Payload/
+*.ipa
+solvecli
+solver-output/
+__pycache__/

@@ -1,0 +1,219 @@
+import Foundation
+
+// Coordinates are in cell units. x runs 0...cols left to right, y runs 0...rows top to bottom.
+
+public struct Vec2 {
+    public var x: Double
+    public var y: Double
+    public init(_ x: Double, _ y: Double) { self.x = x; self.y = y }
+}
+
+public enum Corner: Int, CaseIterable {
+    case topLeft, topRight, bottomRight, bottomLeft
+    var opposite: Corner {
+        switch self {
+        case .topLeft: return .bottomRight
+        case .topRight: return .bottomLeft
+        case .bottomRight: return .topLeft
+        case .bottomLeft: return .topRight
+        }
+    }
+}
+
+public enum CellKind: Equatable {
+    case square
+    case triangle(rightAngleAt: Corner)
+    case extraBall
+}
+
+public struct SolverBlock {
+    public var row: Int
+    public var col: Int
+    public var kind: CellKind
+    public var hp: Int
+    public var hpKnown: Bool
+}
+
+public struct SolverInput {
+    public var cols: Int
+    public var rows: Int
+    public var blocks: [SolverBlock]       // squares and triangles
+    public var extraBalls: [Vec2]          // centres of the +ball pickups
+    public var launchX: Double             // cell units
+    public var ballRadius: Double          // cell units
+    public var ballCount: Int
+    public var minAngle: Double = 10       // degrees above horizontal
+    public var maxAngle: Double = 170
+    public var angleStep: Double = 0.5
+}
+
+public struct ShotResult {
+    public var angle: Double               // degrees above horizontal; 90 = straight up, <90 = to the right
+    public var damage: Int
+    public var kills: Int
+    public var pickups: Int
+    public var score: Double
+    public var path: [Vec2]                // path of the first ball, launch point first
+}
+
+private struct Edge {
+    let block: Int
+    let ax: Double, ay: Double, ex: Double, ey: Double, nx: Double, ny: Double
+}
+
+public enum Solver {
+
+    static func polygon(for b: SolverBlock) -> [Vec2] {
+        let x0 = Double(b.col), y0 = Double(b.row), x1 = x0 + 1, y1 = y0 + 1
+        let corners: [Corner: Vec2] = [
+            .topLeft: Vec2(x0, y0), .topRight: Vec2(x1, y0),
+            .bottomRight: Vec2(x1, y1), .bottomLeft: Vec2(x0, y1),
+        ]
+        let order: [Corner] = [.topLeft, .topRight, .bottomRight, .bottomLeft]
+        switch b.kind {
+        case .square: return order.map { corners[$0]! }
+        case .triangle(let right): return order.filter { $0 != right.opposite }.map { corners[$0]! }
+        case .extraBall: return []
+        }
+    }
+
+    /// Pushes every edge of a clockwise polygon outward by d, so a point can stand in for a ball of radius d.
+    static func offset(_ poly: [Vec2], by d: Double) -> [Vec2] {
+        let n = poly.count
+        var lines: [(px: Double, py: Double, dx: Double, dy: Double)] = []
+        for i in 0..<n {
+            let a = poly[i], b = poly[(i + 1) % n]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let len = (dx * dx + dy * dy).squareRoot()
+            let nx = dy / len, ny = -dx / len
+            lines.append((a.x + nx * d, a.y + ny * d, dx, dy))
+        }
+        var out: [Vec2] = []
+        for i in 0..<n {
+            let p = lines[(i + n - 1) % n], q = lines[i]
+            let den = p.dx * q.dy - p.dy * q.dx
+            let t = ((q.px - p.px) * q.dy - (q.py - p.py) * q.dx) / den
+            out.append(Vec2(p.px + p.dx * t, p.py + p.dy * t))
+        }
+        return out
+    }
+
+    struct SimOutcome {
+        var damage = 0
+        var kills = 0
+        var pickups = 0
+        var killScore = 0.0
+        var path: [Vec2] = []
+    }
+
+    static func simulate(_ input: SolverInput, edges: [Edge], angle: Double, balls: Int, recordPath: Bool) -> SimOutcome {
+        let W = Double(input.cols), H = Double(input.rows), rad = input.ballRadius
+        var hp = input.blocks.map { $0.hp }
+        var picked = [Bool](repeating: false, count: input.extraBalls.count)
+        var out = SimOutcome()
+        let a = angle * .pi / 180
+        let maxBounces = 120
+        let pickupR = 0.35 + rad
+
+        for ball in 0..<balls {
+            var x = input.launchX, y = H - rad
+            var dx = cos(a), dy = -sin(a)
+            if recordPath && ball == 0 { out.path = [Vec2(x, y)] }
+            for _ in 0..<maxBounces {
+                var best = Double.greatestFiniteMagnitude
+                var hit = -3            // -1 side wall, -2 top wall, -4 floor, >=0 edge index
+                if dx < 0 { let t = (rad - x) / dx; if t > 0 && t < best { best = t; hit = -1 } }
+                if dx > 0 { let t = (W - rad - x) / dx; if t > 0 && t < best { best = t; hit = -1 } }
+                if dy < 0 { let t = (rad - y) / dy; if t > 0 && t < best { best = t; hit = -2 } }
+                if dy > 0 { let t = (H - rad - y) / dy; if t > 0 && t < best { best = t; hit = -4 } }
+                for (k, e) in edges.enumerated() {
+                    if hp[e.block] <= 0 { continue }
+                    let dn = dx * e.nx + dy * e.ny
+                    if dn >= 0 { continue }
+                    let den = dx * e.ey - dy * e.ex
+                    if abs(den) < 1e-12 { continue }
+                    let t = ((e.ax - x) * e.ey - (e.ay - y) * e.ex) / den
+                    let u = ((e.ax - x) * dy - (e.ay - y) * dx) / den
+                    if t > 1e-7 && u >= -1e-9 && u <= 1 + 1e-9 && t < best { best = t; hit = k }
+                }
+                for j in 0..<input.extraBalls.count where !picked[j] {
+                    let c = input.extraBalls[j]
+                    let fx = x - c.x, fy = y - c.y
+                    let bq = fx * dx + fy * dy
+                    let disc = bq * bq - (fx * fx + fy * fy - pickupR * pickupR)
+                    if disc >= 0 {
+                        let t = -bq - disc.squareRoot()
+                        if t < best && t > -pickupR { picked[j] = true; out.pickups += 1 }
+                    }
+                }
+                if hit == -3 { break }
+                x += dx * best; y += dy * best
+                if recordPath && ball == 0 { out.path.append(Vec2(x, y)) }
+                if hit == -4 { break }
+                if hit == -1 { dx = -dx }
+                else if hit == -2 { dy = -dy }
+                else {
+                    let e = edges[hit]
+                    let d = dx * e.nx + dy * e.ny
+                    dx -= 2 * d * e.nx; dy -= 2 * d * e.ny
+                    hp[e.block] -= 1
+                    out.damage += 1
+                    if hp[e.block] == 0 {
+                        out.kills += 1
+                        let rowWeight = 1 + 2 * Double(input.blocks[e.block].row) / H
+                        let earliness = 1 - Double(ball) / Double(max(balls, 1))
+                        out.killScore += 1000 * rowWeight + 200 * earliness
+                    }
+                }
+                // Keep the ball from sliding along the floor or ceiling forever.
+                if abs(dy) < 0.03 {
+                    dy = dy >= 0 ? 0.03 : -0.03
+                    let n = (dx * dx + dy * dy).squareRoot(); dx /= n; dy /= n
+                }
+            }
+        }
+        return out
+    }
+
+    static func buildEdges(_ input: SolverInput) -> [Edge] {
+        var edges: [Edge] = []
+        for (i, b) in input.blocks.enumerated() {
+            let poly = offset(polygon(for: b), by: input.ballRadius)
+            for k in 0..<poly.count {
+                let a = poly[k], c = poly[(k + 1) % poly.count]
+                let ex = c.x - a.x, ey = c.y - a.y
+                let len = (ex * ex + ey * ey).squareRoot()
+                edges.append(Edge(block: i, ax: a.x, ay: a.y, ex: ex, ey: ey, nx: ey / len, ny: -ex / len))
+            }
+        }
+        return edges
+    }
+
+    public static func solve(_ input: SolverInput) -> ShotResult? {
+        guard input.launchX > 0, input.launchX < Double(input.cols) else { return nil }
+        let edges = buildEdges(input)
+        var angles: [Double] = []
+        var a = input.minAngle
+        while a <= input.maxAngle + 1e-9 { angles.append(a); a += input.angleStep }
+        var raw: [Double] = []
+        var outcomes: [SimOutcome] = []
+        for ang in angles {
+            let o = simulate(input, edges: edges, angle: ang, balls: input.ballCount, recordPath: false)
+            raw.append(Double(o.damage) + 300 * Double(o.pickups) + o.killScore)
+            outcomes.append(o)
+        }
+        guard !raw.isEmpty else { return nil }
+        // Favour angles whose neighbours also score well, so a slightly-off aim still works.
+        var bestIndex = 0, bestScore = -Double.greatestFiniteMagnitude
+        for i in 0..<raw.count {
+            let l = raw[max(i - 1, 0)], r = raw[min(i + 1, raw.count - 1)]
+            let s = (l + 2 * raw[i] + r) / 4
+            if s > bestScore { bestScore = s; bestIndex = i }
+        }
+        let ang = angles[bestIndex]
+        let o = outcomes[bestIndex]
+        let pathRun = simulate(input, edges: edges, angle: ang, balls: 1, recordPath: true)
+        return ShotResult(angle: ang, damage: o.damage, kills: o.kills, pickups: o.pickups,
+                          score: bestScore, path: pathRun.path)
+    }
+}

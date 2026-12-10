@@ -1,0 +1,76 @@
+import SwiftUI
+import ReplayKit
+import AVFoundation
+
+@main
+struct AimLineApp: App {
+    var body: some Scene { WindowGroup { ContentView() } }
+}
+
+struct ContentView: View {
+    @StateObject private var pip = PiPController()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("AimLine").font(.largeTitle.bold())
+
+                PiPLayerView(layer: pip.displayLayer)
+                    .frame(height: 260)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                step(1, "Start the floating window", "It stays on top of the game and shows the best shot.")
+                Button(pip.isActive ? "Floating window is on" : "Start floating window") { pip.start() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(pip.isActive || !pip.isPossible)
+
+                step(2, "Start the screen broadcast", "Tap the round button, then Start Broadcast. AimLine only reads the screen on your phone; nothing is uploaded.")
+                BroadcastButton().frame(width: 64, height: 64)
+
+                step(3, "Open the game", "The line updates each time the balls land. Aim to match the angle at the top of the floating window.")
+
+                if let t = pip.lastUpdate {
+                    Text("Last update from the screen reader: \(t.formatted(date: .omitted, time: .standard))")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("To stop: tap the red status bar or the Control Center record button, then close the floating window.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .padding()
+        }
+    }
+
+    private func step(_ n: Int, _ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(n). \(title)").font(.headline)
+            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct PiPLayerView: UIViewRepresentable {
+    let layer: AVSampleBufferDisplayLayer
+    func makeUIView(context: Context) -> LayerHost { let v = LayerHost(); v.hosted = layer; v.layer.addSublayer(layer); return v }
+    func updateUIView(_ uiView: LayerHost, context: Context) {}
+    final class LayerHost: UIView {
+        var hosted: CALayer?
+        override func layoutSubviews() { super.layoutSubviews(); hosted?.frame = bounds }
+    }
+}
+
+struct BroadcastButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+        v.showsMicrophoneButton = false
+        // Read the extension's real bundle id, since re-signing tools can change it.
+        if let plugins = Bundle.main.builtInPlugInsURL,
+           let items = try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil),
+           let appex = items.first(where: { $0.pathExtension == "appex" }),
+           let id = Bundle(url: appex)?.bundleIdentifier {
+            v.preferredExtension = id
+        }
+        return v
+    }
+    func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+}

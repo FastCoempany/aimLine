@@ -1,0 +1,54 @@
+// Command-line check of the detector + solver on saved screenshots.
+// Usage: solvecli input.png output.png
+import Foundation
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+
+let args = CommandLine.arguments
+guard args.count >= 3,
+      let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, nil),
+      let full = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+    print("usage: solvecli input.png output.png"); exit(1)
+}
+
+let detectWidth = 300
+guard let small = PixelImage(cgImage: full, targetWidth: detectWidth),
+      let board = BoardDetector.detect(small) else { print("FAIL: no board found"); exit(2) }
+let scale = Double(full.width) / Double(detectWidth)
+print("board origin=(\(board.originX),\(board.originY)) cell=\(board.cellSize) rows=\(board.rows) launchX=\(board.launchX.map { String($0) } ?? "nil") flying=\(board.flyingBallPixels)")
+for c in board.cells { print("  cell r\(c.row) c\(c.col) \(c.kind)") }
+
+let t0 = Date()
+guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale) else {
+    print("FAIL: no launch point"); exit(3)
+}
+print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
+print("balls:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
+guard let r = plan.result else { print("FAIL: no result"); exit(4) }
+print(String(format: "BEST angle=%.1f dmg=%d kills=%d pickups=%d time=%.2fs", r.angle, r.damage, r.kills, r.pickups, Date().timeIntervalSince(t0)))
+
+// Draw the path on the screenshot.
+let w = full.width, h = full.height
+let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+ctx.draw(full, in: CGRect(x: 0, y: 0, width: w, height: h))
+ctx.translateBy(x: 0, y: CGFloat(h)); ctx.scaleBy(x: 1, y: -1)
+func px(_ v: Vec2) -> CGPoint {
+    CGPoint(x: (board.originX + v.x * board.cellSize) * scale, y: (board.originY + v.y * board.cellSize) * scale)
+}
+ctx.setLineWidth(8); ctx.setStrokeColor(CGColor(red: 1, green: 0, blue: 1, alpha: 1))
+let pts = r.path.prefix(8).map(px)
+if let first = pts.first { ctx.move(to: first); for p in pts.dropFirst() { ctx.addLine(to: p) }; ctx.strokePath() }
+ctx.setStrokeColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1)); ctx.setLineWidth(4)
+for c in board.cells {
+    ctx.stroke(CGRect(x: (board.originX + Double(c.col) * board.cellSize) * scale,
+                      y: (board.originY + Double(c.row) * board.cellSize) * scale,
+                      width: board.cellSize * scale, height: board.cellSize * scale).insetBy(dx: 6, dy: 6))
+}
+if let out = ctx.makeImage(),
+   let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[2]) as CFURL, UTType.png.identifier as CFString, 1, nil) {
+    CGImageDestinationAddImage(dest, out, nil); CGImageDestinationFinalize(dest)
+}
+print("OK")
