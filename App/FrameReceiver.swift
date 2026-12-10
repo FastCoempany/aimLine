@@ -8,6 +8,8 @@ final class FrameReceiver {
     private var listener: NWListener?
     var onImage: ((UIImage) -> Void)?
     var onLog: ((Data) -> Void)?
+    var onConnect: (() -> Void)?
+    private var connections: [NWConnection] = []
 
     func start() {
         guard listener == nil else { return }
@@ -31,8 +33,26 @@ final class FrameReceiver {
     }
 
     private func accept(_ c: NWConnection) {
+        connections.append(c)
+        c.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .ready: self?.onConnect?()
+            case .failed, .cancelled: self?.connections.removeAll { $0 === c }
+            default: break
+            }
+        }
         c.start(queue: queue)
         readHeader(c)
+    }
+
+    /// Sends a typed message to the screen reader (3 = learned physics).
+    func send(type: UInt8, _ payload: Data) {
+        queue.async {
+            var len = UInt32(payload.count + 1).bigEndian
+            var packet = Data(bytes: &len, count: 4)
+            packet.append(type); packet.append(payload)
+            for c in self.connections { c.send(content: packet, completion: .contentProcessed { _ in }) }
+        }
     }
 
     private func readHeader(_ c: NWConnection) {

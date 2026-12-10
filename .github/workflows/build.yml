@@ -13,7 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile solver check tool
-        run: swiftc -O Shared/Solver.swift Shared/BoardDetector.swift Shared/NumberReader.swift Shared/ShotPlanner.swift Shared/BallTracker.swift Shared/TurnRecorder.swift Tools/SolverCLI/main.swift -o solvecli
+        run: swiftc -O Shared/Solver.swift Shared/BoardDetector.swift Shared/NumberReader.swift Shared/ShotPlanner.swift Shared/BallTracker.swift Shared/TurnRecorder.swift Shared/Learning.swift Tools/SolverCLI/main.swift -o solvecli
+      - name: Compile and run learning checks
+        run: |
+          swiftc -O Shared/Solver.swift Shared/BoardDetector.swift Shared/NumberReader.swift Shared/ShotPlanner.swift Shared/BallTracker.swift Shared/TurnRecorder.swift Shared/Learning.swift Tools/LearningCheck/main.swift -o learncheck
+          ./learncheck
       - name: Run on test boards
         run: |
           mkdir -p solver-output

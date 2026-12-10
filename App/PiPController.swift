@@ -8,6 +8,7 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
     private var pip: AVPictureInPictureController?
     private let receiver = FrameReceiver()
     let logs = LogStore()
+    let brain = Brain()
     private var lastImage: UIImage?
     private var keepAlive: Timer?
 
@@ -39,7 +40,9 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
                 self?.enqueue(img)
             }
         }
-        receiver.onLog = { [weak self] line in self?.logs.append(line) }
+        receiver.onLog = { [weak self] line in self?.logs.append(line); self?.brain.learn(from: line) }
+        brain.sendParams = { [weak self] data in self?.receiver.send(type: 3, data) }
+        receiver.onConnect = { [weak self] in self?.brain.pushParams() }
         receiver.start()
         enqueue(Self.placeholder())
         keepAlive = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in

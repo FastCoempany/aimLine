@@ -1,0 +1,250 @@
+import Foundation
+
+// MARK: - Physics the solver uses, learned on the phone
+
+public struct PhysicsParams: Codable, Equatable {
+    public var ballRadius: Double = 0.165
+    public var minAngle: Double = 10
+    public var maxAngle: Double = 170
+    /// Shots the learning has seen, and how well the current physics predicts them (0...1, nil until enough shots).
+    public var shotsLearned: Int = 0
+    public var accuracy: Double?
+    public init() {}
+}
+
+// MARK: - What happened in one turn
+
+public struct BlockOutcome: Codable {
+    public var r: Int
+    public var c: Int
+    public var kind: String
+    public var hpBefore: Int
+    public var damage: Int          // points taken this shot (hpBefore when destroyed)
+}
+
+public struct TurnFacts: Codable {
+    public var time: Double
+    public var rows: Int
+    public var cols: Int
+    public var launchX: Double
+    public var aimAngle: Double            // degrees above horizontal, 90 = straight up
+    public var ballsBefore: Int?
+    public var ballsAfter: Int?
+    public var rowsDropped: Int
+    public var blocks: [BlockOutcome]      // every block with a readable number before the shot
+    public var unreadBlocks: [BlockOutcome] // blocks without a readable number (damage unknown, kept for the solver)
+    public var rings: [[Int]]              // [r, c] of +ball rings before the shot
+    public var newCells: [RecordedCell]    // cells in the rows that dropped in
+    public var ballColours: [String: Int]  // pink / yellow / other ball counts seen in flight (largest single frame)
+}
+
+public enum TurnAnalysis {
+
+    /// Aim angle from the first frames: the first ball seen clearly away from the launch point.
+    static func aimAngle(_ turn: RecordedTurn, launchX: Double, rows: Int) -> Double? {
+        let floorY = Double(rows) - 0.165
+        var estimates: [Double] = []
+        for f in turn.frames {
+            // the ball nearest the launcher that has clearly left it is the one fired last; the farthest within
+            // a short distance is the leading ball on its first straight leg
+            let candidates = f.balls.filter {
+                let d = hypot($0.x - launchX, $0.y - floorY)
+                return d > 0.6 && d < 3.5 && $0.y < floorY - 0.4
+            }
+            guard let lead = candidates.max(by: { hypot($0.x - launchX, $0.y - floorY) < hypot($1.x - launchX, $1.y - floorY) }) else {
+                if !estimates.isEmpty { break }
+                continue
+            }
+            let a = atan2(floorY - lead.y, lead.x - launchX) * 180 / .pi
+            if a > 1 && a < 179 { estimates.append(a) }
+            if estimates.count >= 3 { break }
+        }
+        guard !estimates.isEmpty else { return nil }
+        return estimates.sorted()[estimates.count / 2]
+    }
+
+    static func colourName(_ b: BallBlob) -> String {
+        if b.r > 180 && b.b > 140 { return "pink" }
+        if b.r > 180 && b.b < 140 { return "yellow" }
+        return "other"
+    }
+
+    public static func analyse(_ turn: RecordedTurn) -> TurnFacts? {
+        guard let after = turn.after, let launchX = turn.before.launchX else { return nil }
+        let before = turn.before
+        guard let aim = aimAngle(turn, launchX: launchX, rows: before.rows) else { return nil }
+
+        // How many rows dropped: the shift that lines up the most surviving blocks.
+        let afterByPos = Dictionary(after.cells.map { ("\($0.r),\($0.c)", $0) }, uniquingKeysWith: { a, _ in a })
+        var bestK = 0, bestScore = Int.min
+        for k in 0...4 {
+            var score = 0
+            for cell in before.cells where cell.kind != "ring" {
+                guard let a = afterByPos["\(cell.r + k),\(cell.c)"] else { continue }
+                if a.kind == cell.kind { score += 2 } else { score -= 1 }
+                if let hb = cell.hp, let ha = a.hp { score += ha <= hb ? 1 : -3 }
+            }
+            if score > bestScore { bestScore = score; bestK = k }
+        }
+
+        var blocks: [BlockOutcome] = [], unread: [BlockOutcome] = []
+        var rings: [[Int]] = []
+        for cell in before.cells {
+            if cell.kind == "ring" { rings.append([cell.r, cell.c]); continue }
+            guard let hb = cell.hp else {
+                unread.append(BlockOutcome(r: cell.r, c: cell.c, kind: cell.kind, hpBefore: ShotPlanner.unknownHP, damage: 0))
+                continue
+            }
+            let survivor = afterByPos["\(cell.r + bestK),\(cell.c)"]
+            let damage: Int
+            if let s = survivor, s.kind == cell.kind {
+                guard let ha = s.hp else { unread.append(BlockOutcome(r: cell.r, c: cell.c, kind: cell.kind, hpBefore: hb, damage: 0)); continue }
+                damage = max(0, hb - ha)
+            } else {
+                damage = hb   // gone
+            }
+            blocks.append(BlockOutcome(r: cell.r, c: cell.c, kind: cell.kind, hpBefore: hb, damage: damage))
+        }
+
+        var colours: [String: Int] = [:]
+        for f in turn.frames {
+            var counts: [String: Int] = [:]
+            for b in f.balls { counts[colourName(b), default: 0] += b.n }
+            for (k, v) in counts where v > colours[k, default: 0] { colours[k] = v }
+        }
+
+        return TurnFacts(time: before.time, rows: before.rows, cols: before.cols, launchX: launchX, aimAngle: aim,
+                         ballsBefore: before.ballCount, ballsAfter: after.ballCount, rowsDropped: bestK,
+                         blocks: blocks, unreadBlocks: unread, rings: rings,
+                         newCells: after.cells.filter { $0.r < bestK }, ballColours: colours)
+    }
+}
+
+// MARK: - Fitting the physics to real shots
+
+public enum Calibrator {
+    public static let radiusCandidates: [Double] = [0.10, 0.12, 0.14, 0.165, 0.19, 0.21, 0.23, 0.25]
+
+    static func kind(_ code: String) -> CellKind {
+        switch code {
+        case "tri-TL": return .triangle(rightAngleAt: .topLeft)
+        case "tri-TR": return .triangle(rightAngleAt: .topRight)
+        case "tri-BR": return .triangle(rightAngleAt: .bottomRight)
+        case "tri-BL": return .triangle(rightAngleAt: .bottomLeft)
+        default: return .square
+        }
+    }
+
+    /// Share of readable blocks whose outcome (destroyed or not, and damage within 15%) the physics gets right.
+    public static func score(_ facts: TurnFacts, radius: Double) -> (right: Int, total: Int) {
+        let all = facts.blocks + facts.unreadBlocks
+        let input = SolverInput(cols: facts.cols, rows: facts.rows,
+                                blocks: all.map { SolverBlock(row: $0.r, col: $0.c, kind: kind($0.kind), hp: $0.hpBefore, hpKnown: true) },
+                                extraBalls: facts.rings.map { Vec2(Double($0[1]) + 0.5, Double($0[0]) + 0.5) },
+                                launchX: facts.launchX, ballRadius: radius, ballCount: min(facts.ballsBefore ?? 40, 250))
+        let hits = Solver.hits(input, angle: facts.aimAngle, balls: input.ballCount)
+        var right = 0
+        for (i, b) in facts.blocks.enumerated() {
+            let predicted = hits[i]
+            let killedReal = b.damage >= b.hpBefore, killedPred = predicted >= b.hpBefore
+            let close = abs(predicted - b.damage) <= max(1, Int(Double(b.hpBefore) * 0.15))
+            if killedReal == killedPred && close { right += 1 }
+        }
+        return (right, facts.blocks.count)
+    }
+
+    /// Picks the ball size that best explains the recent shots and learns the steepest/flattest aims actually used.
+    public static func fit(_ history: [TurnFacts], current: PhysicsParams) -> PhysicsParams {
+        var p = current
+        p.shotsLearned = history.count
+        let recent = Array(history.suffix(120)).filter { !$0.blocks.isEmpty }
+        guard recent.count >= 3 else { return p }
+        var best = (radius: current.ballRadius, acc: -1.0)
+        for r in radiusCandidates {
+            var right = 0, total = 0
+            for f in recent { let s = score(f, radius: r); right += s.right; total += s.total }
+            let acc = total > 0 ? Double(right) / Double(total) : 0
+            if acc > best.acc + 0.005 || (abs(acc - best.acc) <= 0.005 && abs(r - current.ballRadius) < abs(best.radius - current.ballRadius)) {
+                best = (r, acc)
+            }
+        }
+        p.ballRadius = best.radius
+        p.accuracy = best.acc
+        // Angle limits: the flattest shots you have actually fired show how flat the game lets you aim.
+        if history.count >= 20 {
+            let flattest = history.map { min($0.aimAngle, 180 - $0.aimAngle) }.min() ?? current.minAngle
+            p.minAngle = max(3, min(30, flattest - 0.5))
+            p.maxAngle = 180 - p.minAngle
+        }
+        return p
+    }
+}
+
+// MARK: - The game's rules, counted as you play
+
+public struct RuleStats: Codable {
+    public var turns = 0
+    public var rowsDropped: [String: Int] = [:]          // "1": 140, "3": 6 ...
+    public var blocksPerNewRow: [String: Int] = [:]
+    public var newKinds: [String: Int] = [:]              // sq / tri-* / ring / unknown
+    public var ballJumps: [Int] = []                      // ball count change on turns where it jumped by more than 5
+    public var newRowHPPerBall: [Double] = []             // new block points divided by balls before the shot
+    public var ballColours: [String: Int] = [:]
+    public var unknownLooks: [String] = []                // thumbnails of special blocks, first time each look appears
+
+    public init() {}
+
+    public mutating func add(_ f: TurnFacts) {
+        turns += 1
+        rowsDropped["\(f.rowsDropped)", default: 0] += 1
+        for r in 0..<f.rowsDropped {
+            let row = f.newCells.filter { $0.r == r }
+            blocksPerNewRow["\(row.filter { $0.kind != "ring" }.count)", default: 0] += 1
+        }
+        for c in f.newCells {
+            newKinds[c.kind, default: 0] += 1
+            if let hp = c.hp, let balls = f.ballsBefore, balls > 0, c.kind != "ring" {
+                newRowHPPerBall.append((Double(hp) / Double(balls) * 100).rounded() / 100)
+            }
+            if c.kind == "unknown" && unknownLooks.count < 40 && !unknownLooks.contains(where: { Self.similar($0, c.thumb) }) {
+                unknownLooks.append(c.thumb)
+            }
+        }
+        if let a = f.ballsAfter, let b = f.ballsBefore, abs(a - b) > 5 { ballJumps.append(a - b) }
+        for (k, v) in f.ballColours { ballColours[k, default: 0] += v }
+        if newRowHPPerBall.count > 2000 { newRowHPPerBall.removeFirst(newRowHPPerBall.count - 2000) }
+        if ballJumps.count > 500 { ballJumps.removeFirst(ballJumps.count - 500) }
+    }
+
+    /// Two thumbnails look alike when their average colour difference is small.
+    static func similar(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count, x.count >= 6 else { return false }
+        func val(_ s: [UInt8], _ i: Int) -> Int {
+            func h(_ c: UInt8) -> Int { c >= 97 ? Int(c) - 87 : Int(c) - 48 }
+            return h(s[i]) * 16 + h(s[i + 1])
+        }
+        var diff = 0, n = 0
+        var i = 0
+        while i + 1 < x.count { diff += abs(val(x, i) - val(y, i)); n += 1; i += 2 }
+        return Double(diff) / Double(max(n, 1)) < 18
+    }
+}
+
+// MARK: - Everything the phone has learned, saved between sessions
+
+public struct BrainState: Codable {
+    public var params = PhysicsParams()
+    public var rules = RuleStats()
+    public var history: [TurnFacts] = []
+    public init() {}
+
+    public mutating func learn(_ turn: RecordedTurn) -> Bool {
+        guard let facts = TurnAnalysis.analyse(turn) else { return false }
+        history.append(facts)
+        if history.count > 400 { history.removeFirst(history.count - 400) }
+        rules.add(facts)
+        params = Calibrator.fit(history, current: params)
+        return true
+    }
+}

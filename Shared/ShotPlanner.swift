@@ -14,7 +14,8 @@ public enum ShotPlanner {
         public var ballCountShown: Int
     }
 
-    public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true) -> Plan? {
+    public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true,
+                            params: PhysicsParams = PhysicsParams()) -> Plan? {
         guard let launch = board.launchX else { return nil }
         let reading = readNumbers
             ? NumberReader.read(fullImage: fullImage, board: board, detectScale: detectScale)
@@ -27,8 +28,10 @@ public enum ShotPlanner {
             blocks.append(SolverBlock(row: c.row, col: c.col, kind: c.kind, hp: hp ?? unknownHP, hpKnown: hp != nil))
         }
         let balls = reading.ballCount ?? defaultBallCount
-        let input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
-                                launchX: launch, ballRadius: 0.165, ballCount: min(balls, 60))
+        var input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
+                                launchX: launch, ballRadius: params.ballRadius, ballCount: min(balls, 60))
+        input.minAngle = params.minAngle
+        input.maxAngle = params.maxAngle
         return Plan(board: board, input: input, result: Solver.solve(input), ballCountWasRead: reading.ballCount != nil, ballCountShown: balls)
     }
 }

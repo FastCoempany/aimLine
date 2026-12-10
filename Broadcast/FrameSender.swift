@@ -9,6 +9,8 @@ final class FrameSender {
     private var ready = false
     private var pending: Data?
     private var logQueue: [Data] = []   // turn logs wait here until the app is listening
+    /// Called with the learned physics whenever the app sends an update.
+    var onParams: ((PhysicsParams) -> Void)?
 
     func start() { queue.async { self.connect() } }
 
@@ -27,6 +29,7 @@ final class FrameSender {
             switch state {
             case .ready:
                 self.ready = true
+                self.readLoop(c)
                 if let p = self.pending { self.pending = nil; self.write(p, type: 1) }
                 self.flushLogs()
             case .failed, .cancelled:
@@ -42,6 +45,21 @@ final class FrameSender {
         }
         connection = c
         c.start(queue: queue)
+    }
+
+    private func readLoop(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] data, _, done, error in
+            guard let self = self, let data = data, data.count == 4, error == nil else { return }
+            let len = data.withUnsafeBytes { Int(UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self))) }
+            guard len > 1 && len < 4_000_000 else { return }
+            c.receive(minimumIncompleteLength: len, maximumLength: len) { body, _, _, err in
+                guard let body = body, body.count == len, err == nil else { return }
+                if body.first == 3, let p = try? JSONDecoder().decode(PhysicsParams.self, from: Data(body.dropFirst())) {
+                    self.onParams?(p)
+                }
+                if !done { self.readLoop(c) }
+            }
+        }
     }
 
     func send(_ jpeg: Data) {

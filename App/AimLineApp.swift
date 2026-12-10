@@ -37,6 +37,7 @@ struct ContentView: View {
 
                 step(3, "Open the game", "Drag the floating window below the board, over the Wave and Extra buttons, so it does not hide any blocks. The line updates each time the balls land.")
 
+                BrainPanel(brain: pip.brain)
                 RecorderPanel(logs: pip.logs)
 
                 if let t = pip.lastUpdate {
@@ -85,6 +86,30 @@ struct BroadcastButton: UIViewRepresentable {
 }
 
 
+struct BrainPanel: View {
+    @ObservedObject var brain: Brain
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("What it has learned").font(.headline)
+            Text("\(brain.params.shotsLearned) shots learned" + (brain.params.accuracy.map { " · predicts \(Int(($0 * 100).rounded()))% of blocks" } ?? ""))
+                .font(.subheadline)
+            Text(String(format: "Ball size %.2f of a square · aims allowed %.0f° to %.0f°", brain.params.ballRadius, brain.params.minAngle, brain.params.maxAngle))
+                .font(.footnote).foregroundStyle(.secondary)
+            if brain.rules.turns > 0 {
+                Text("Rows dropped per turn: " + brain.rules.rowsDropped.sorted { $0.key < $1.key }.map { "\($0.key) row×\($0.value)" }.joined(separator: ", "))
+                    .font(.footnote).foregroundStyle(.secondary)
+                if !brain.rules.ballJumps.isEmpty {
+                    Text("Big ball jumps seen: \(brain.rules.ballJumps.count), largest +\(brain.rules.ballJumps.max() ?? 0)")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("Special block looks found: \(brain.rules.unknownLooks.count)")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if !brain.lastNote.isEmpty { Text(brain.lastNote).font(.footnote).foregroundStyle(.secondary) }
+        }
+    }
+}
+
 struct RecorderPanel: View {
     @ObservedObject var logs: LogStore
     var body: some View {
@@ -92,7 +117,7 @@ struct RecorderPanel: View {
             Text("Recorder").font(.headline)
             Text("\(logs.turnsToday) turns recorded today · \(ByteCountFormatter.string(fromByteCount: logs.totalBytes, countStyle: .file)) in total")
                 .font(.subheadline).foregroundStyle(.secondary)
-            Text("Every shot is saved while the broadcast runs. The files are in the Files app under On My iPhone → AimLine.")
+            Text("Every shot is also saved as a backup in the Files app under On My iPhone → AimLine. You don't need to send these anywhere.")
                 .font(.footnote).foregroundStyle(.secondary)
             if !logs.allFiles.isEmpty {
                 ShareLink(items: logs.allFiles) { Label("Send recordings", systemImage: "square.and.arrow.up") }

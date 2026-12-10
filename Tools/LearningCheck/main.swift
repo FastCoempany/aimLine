@@ -1,0 +1,70 @@
+// Checks the on-phone learning with made-up shots where the true physics is known.
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ msg: String) { print(ok ? "PASS" : "FAIL", msg); if !ok { failures += 1 } }
+
+// A board like the coloured test board.
+let blocks: [(Int, Int, String, Int)] = [
+    (1,0,"tri-BR",120),(1,1,"sq",100),(1,2,"sq",150),(2,0,"sq",80),(2,2,"sq",60),(2,3,"tri-BL",70),(2,4,"sq",50),
+    (3,0,"sq",90),(3,2,"sq",120),(3,4,"sq",40),(3,5,"sq",120),(3,6,"sq",130),(3,7,"sq",80),(4,0,"sq",27)]
+let trueRadius = 0.21
+
+// 1) Calibration recovers the true ball size from shots simulated with it.
+var history: [TurnFacts] = []
+var rng = SystemRandomNumberGenerator()
+for i in 0..<40 {
+    let angle = Double.random(in: 15...165, using: &rng)
+    let launch = Double.random(in: 0.5...7.5, using: &rng)
+    let balls = [60, 90, 180][i % 3]
+    let input = SolverInput(cols: 8, rows: 10,
+        blocks: blocks.map { SolverBlock(row: $0.0, col: $0.1, kind: Calibrator.kind($0.2), hp: $0.3, hpKnown: true) },
+        extraBalls: [], launchX: launch, ballRadius: trueRadius, ballCount: balls)
+    let hits = Solver.hits(input, angle: angle, balls: balls)
+    let outcomes = blocks.enumerated().map { BlockOutcome(r: $1.0, c: $1.1, kind: $1.2, hpBefore: $1.3, damage: hits[$0]) }
+    history.append(TurnFacts(time: Double(i), rows: 10, cols: 8, launchX: launch, aimAngle: angle, ballsBefore: balls, ballsAfter: balls + 1,
+                             rowsDropped: 1, blocks: outcomes, unreadBlocks: [], rings: [], newCells: [], ballColours: ["yellow": balls]))
+}
+let fitted = Calibrator.fit(history, current: PhysicsParams())
+print("fitted radius", fitted.ballRadius, "accuracy", fitted.accuracy ?? -1, "minAngle", fitted.minAngle)
+check(abs(fitted.ballRadius - trueRadius) < 0.001, "calibration finds the true ball size (0.21)")
+check((fitted.accuracy ?? 0) > 0.95, "predicts the made-up shots it learned from")
+check(fitted.minAngle > 10, "learns the flattest angle actually used")
+
+// 2) Turn analysis reads aim, dropped rows and damage from a recorded turn.
+func board(_ cells: [RecordedCell], balls: Int?) -> RecordedBoard {
+    RecordedBoard(time: 0, rows: 10, cols: 8, launchX: 4.0, ballCount: balls, cells: cells, suggestedAngle: nil)
+}
+let beforeCells = [RecordedCell(r: 2, c: 1, kind: "sq", hp: 50, thumb: ""), RecordedCell(r: 3, c: 5, kind: "tri-TL", hp: 30, thumb: ""),
+                   RecordedCell(r: 1, c: 6, kind: "ring", hp: nil, thumb: "")]
+// after: everything moved down 3 rows; first block lost 20, the triangle is gone; three new rows on top
+let afterCells = [RecordedCell(r: 5, c: 1, kind: "sq", hp: 30, thumb: ""),
+                  RecordedCell(r: 0, c: 0, kind: "sq", hp: 95, thumb: ""), RecordedCell(r: 1, c: 3, kind: "unknown", hp: nil, thumb: "ff0000"),
+                  RecordedCell(r: 2, c: 7, kind: "sq", hp: 95, thumb: "")]
+let aim = 60.0, floorY = 10 - 0.165
+var frames: [RecordedFrame] = []
+for k in 1...6 {
+    let d = Double(k) * 0.5
+    frames.append(RecordedFrame(t: Double(k) * 0.08, balls: [BallBlob(x: 4.0 + d * cos(aim * .pi / 180), y: floorY - d * sin(aim * .pi / 180), n: 1, r: 240, g: 140, b: 210)]))
+}
+let turn = RecordedTurn(before: board(beforeCells, balls: 60), frames: frames, after: board(afterCells, balls: 245), endedBy: "board")
+if let f = TurnAnalysis.analyse(turn) {
+    print("aim", f.aimAngle, "rows dropped", f.rowsDropped, "damage", f.blocks.map { $0.damage }, "colours", f.ballColours)
+    check(abs(f.aimAngle - 60) < 1.5, "reads the aim angle from the first frames")
+    check(f.rowsDropped == 3, "sees that 3 rows dropped")
+    check(f.blocks.map { $0.damage } == [20, 30], "works out damage per block, including destroyed ones")
+    var stats = RuleStats(); stats.add(f)
+    check(stats.ballJumps == [185], "records the +185 ball jump")
+    check(stats.unknownLooks.count == 1, "keeps the look of a new special block")
+    check(stats.ballColours["pink"] == 1, "counts ball colours")
+} else { check(false, "turn analysis returned nothing") }
+
+// 3) Brain state survives saving and loading.
+var brain = BrainState()
+_ = brain.learn(turn)
+let data = try! JSONEncoder().encode(brain)
+let back = try! JSONDecoder().decode(BrainState.self, from: data)
+check(back.history.count == 1 && back.rules.turns == 1, "learned state saves and loads (\(data.count) bytes)")
+
+print(failures == 0 ? "ALL LEARNING CHECKS PASSED" : "\(failures) LEARNING CHECKS FAILED")
+exit(failures == 0 ? 0 : 1)

@@ -31,6 +31,7 @@ final class Engine {
     private var busy = false
     private var lastStart = Date.distantPast
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
+    private var params = PhysicsParams()   // learned by the app; only touched on `queue`
 
     private var lastSignature = ""
     private var stableCount = 0
@@ -46,6 +47,14 @@ final class Engine {
             guard let self = self, var data = try? self.encoder.encode(turn) else { return }
             data.append(0x0A)
             self.sender.sendLog(data)
+        }
+        sender.onParams = { [weak self] p in
+            guard let self = self else { return }
+            self.queue.async {
+                let changed = p.ballRadius != self.params.ballRadius || p.minAngle != self.params.minAngle
+                self.params = p
+                if changed { self.solvedSignature = "" }   // re-plan the current board with the new physics
+            }
         }
         sender.start()
         send(OverlayRenderer.message("AimLine is watching", "Open the game and drag this window below the board, over the buttons."), state: "start")
@@ -104,9 +113,9 @@ final class Engine {
         // Full-size copy only when a new board needs its numbers read.
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
         let scale = Double(full.width) / Double(Engine.detectWidth)
-        guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale) else { return }
+        guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
         solvedSignature = sig
-        send(OverlayRenderer.shot(plan), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
+        send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
         let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: blockCells)
     }

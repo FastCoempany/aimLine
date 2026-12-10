@@ -106,6 +106,7 @@ public enum Solver {
         var pickups = 0
         var killScore = 0.0
         var path: [Vec2] = []
+        var hitsPerBlock: [Int] = []
     }
 
     static func simulate(_ input: SolverInput, edges: [Edge], angle: Double, balls: Int, recordPath: Bool) -> SimOutcome {
@@ -113,6 +114,7 @@ public enum Solver {
         var hp = input.blocks.map { $0.hp }
         var picked = [Bool](repeating: false, count: input.extraBalls.count)
         var out = SimOutcome()
+        out.hitsPerBlock = [Int](repeating: 0, count: input.blocks.count)
         let a = angle * .pi / 180
         let maxBounces = 120
         let pickupR = 0.35 + rad
@@ -159,6 +161,7 @@ public enum Solver {
                     let d = dx * e.nx + dy * e.ny
                     dx -= 2 * d * e.nx; dy -= 2 * d * e.ny
                     hp[e.block] -= 1
+                    out.hitsPerBlock[e.block] += 1
                     out.damage += 1
                     if hp[e.block] == 0 {
                         out.kills += 1
@@ -189,6 +192,11 @@ public enum Solver {
             }
         }
         return edges
+    }
+
+    /// Hits each block takes from a full volley at one angle. Used to check the physics against real shots.
+    public static func hits(_ input: SolverInput, angle: Double, balls: Int) -> [Int] {
+        simulate(input, edges: buildEdges(input), angle: angle, balls: balls, recordPath: false).hitsPerBlock
     }
 
     public static func solve(_ input: SolverInput) -> ShotResult? {

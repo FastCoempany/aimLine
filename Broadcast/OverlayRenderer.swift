@@ -3,7 +3,7 @@ import UIKit
 /// Draws the picture that shows in the floating window: a copy of the board with the best shot line.
 enum OverlayRenderer {
     static let width: CGFloat = 400
-    static let header: CGFloat = 86
+    static let header: CGFloat = 112
 
     static let bg = UIColor(white: 0.09, alpha: 1)   // neutral grey: the detector ignores it
     static let blockColor = UIColor(white: 0.36, alpha: 1)
@@ -19,7 +19,7 @@ enum OverlayRenderer {
         }
     }
 
-    static func shot(_ plan: ShotPlanner.Plan) -> UIImage {
+    static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams()) -> UIImage {
         let board = plan.board
         let cell = width / CGFloat(board.cols)
         let size = CGSize(width: width, height: header + cell * CGFloat(board.rows))
@@ -37,6 +37,11 @@ enum OverlayRenderer {
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 draw("Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)",
                      at: CGPoint(x: 14, y: 50), size: 16, weight: .medium, color: UIColor(white: 0.85, alpha: 1))
+                let learnText: String
+                if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
+                else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
+                else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
+                draw(learnText, at: CGPoint(x: 14, y: 78), size: 15, weight: .regular, color: UIColor(white: 0.7, alpha: 1))
             } else {
                 draw("No good shot found", at: CGPoint(x: 14, y: 20), size: 26, weight: .heavy, color: .white)
             }
