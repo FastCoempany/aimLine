@@ -34,10 +34,16 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
-        run: xcodegen generate
+        run: |
+          # build number = number of commits, so the app can show which build is installed
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$(git rev-list --count HEAD)\"/" project.yml
+          grep CURRENT_PROJECT_VERSION project.yml
+          xcodegen generate
       - name: Build (unsigned)
         shell: bash
         run: |

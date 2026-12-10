@@ -13,7 +13,7 @@ struct ContentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("AimLine").font(.largeTitle.bold())
+                Text("AimLine · build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")").font(.largeTitle.bold())
 
                 PiPLayerView(layer: pip.displayLayer)
                     .frame(height: 260)

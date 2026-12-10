@@ -270,15 +270,28 @@ public struct RuleStats: Codable {
 public struct BrainState: Codable {
     public var params = PhysicsParams()
     public var rules = RuleStats()
-    public var history: [TurnFacts] = []
+    public var history: [TurnFacts] = []      // the most recent 400 shots
+    public var totalLearned = 0               // every shot ever learned from
     public init() {}
+
+    enum CodingKeys: String, CodingKey { case params, rules, history, totalLearned }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        params = try c.decodeIfPresent(PhysicsParams.self, forKey: .params) ?? PhysicsParams()
+        rules = try c.decodeIfPresent(RuleStats.self, forKey: .rules) ?? RuleStats()
+        history = try c.decodeIfPresent([TurnFacts].self, forKey: .history) ?? []
+        // files saved before this field existed: start the total from what was kept
+        totalLearned = try c.decodeIfPresent(Int.self, forKey: .totalLearned) ?? max(history.count, rules.turns)
+    }
 
     public mutating func learn(_ turn: RecordedTurn) -> Bool {
         guard let facts = TurnAnalysis.analyse(turn) else { return false }
+        totalLearned += 1
         history.append(facts)
         if history.count > 400 { history.removeFirst(history.count - 400) }
         rules.add(facts)
         params = Calibrator.fit(history, current: params)
+        params.shotsLearned = totalLearned
         return true
     }
 }
