@@ -34,7 +34,7 @@ public enum ShotPlanner {
                                 launchX: launch, ballRadius: params.ballRadius, ballCount: min(balls, 60))
         input.minAngle = params.minAngle
         input.maxAngle = params.maxAngle
-        if quick { input.angleStep = 2; input.ballCount = min(balls, 15) }
+        if quick { input.angleStep = 1; input.ballCount = min(balls, 30) }
         let result = Solver.solve(input)
         let mark = result.flatMap { AimLandmark.describe(input, path: $0.path) }
         return Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
