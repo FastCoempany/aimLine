@@ -8,6 +8,8 @@ public enum NumberReader {
     public struct Reading {
         public var blockHP: [String: Int]   // key "row,col"
         public var ballCount: Int?
+        /// Numbers found on squares the pixel test didn't call a block (glowing or special blocks).
+        public var extraBlocks: [String: Int] = [:]
     }
 
     /// `fullImage` is the full-resolution frame. `board` was detected on a copy that was `scale` times smaller.
@@ -56,6 +58,11 @@ public enum NumberReader {
             let key = "\(row),\(col)"
             if !hasX && blockKeys.contains(key) {
                 reading.blockHP[key] = value
+                continue
+            }
+            let ringKeys = Set(board.cells.filter { $0.kind == .extraBall }.map { "\($0.row),\($0.col)" })
+            if !hasX && row >= 0 && row < board.rows - 1 && col >= 0 && col < board.cols && !ringKeys.contains(key) && value > 0 {
+                reading.extraBlocks[key] = value
                 continue
             }
             // Ball count sits near the floor, close to the launcher.

@@ -32,6 +32,7 @@ final class Engine {
     private var lastStart = Date.distantPast
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
+    private var previousBlobs: [BallBlob] = []
 
     private var lastSignature = ""
     private var stableCount = 0
@@ -90,9 +91,14 @@ final class Engine {
             send(OverlayRenderer.message("Looking for the board", "Switch to the game. If the game is open, this version may not recognise its colours yet."), state: "noboard")
             return
         }
-        // Balls in the air or the game's aim guide on screen: keep showing the last shot and wait.
-        let flyingThreshold = Int(board.cellSize * board.cellSize * 0.6)
-        if board.flyingBallPixels > flyingThreshold {
+        // Balls in the air: several ball-shaped blobs that moved since the last frame. Things that sit still
+        // (power-up icons, glowing special blocks) don't count, and neither do the game's aim-guide markers.
+        let blockCells = Set(board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
+        let blobs = BallTracker.find(board: board, image: small, blockCells: blockCells)
+        let moving = blobs.filter { b in !previousBlobs.contains { abs($0.x - b.x) < 0.12 && abs($0.y - b.y) < 0.12 } }
+        previousBlobs = blobs
+        let movingBalls = moving.reduce(0) { $0 + $1.n }
+        if movingBalls >= 4 {
             if !recorder.isRecordingShot { solvedSignature = "" }   // re-read the board when the shot ends
             recorder.activeFrame(board: board, image: small)
             stableCount = 0

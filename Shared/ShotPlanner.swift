@@ -24,10 +24,20 @@ public enum ShotPlanner {
             : NumberReader.Reading(blockHP: [:], ballCount: nil)
         var blocks: [SolverBlock] = []
         var extras: [Vec2] = []
+        var board = board
         for c in board.cells {
             if c.kind == .extraBall { extras.append(Vec2(Double(c.col) + 0.5, Double(c.row) + 0.5)); continue }
             let hp = reading.blockHP["\(c.row),\(c.col)"]
+            // Odd-looking things without a number (power-up icons) are not walls.
+            if c.kind == .unknown && hp == nil { continue }
             blocks.append(SolverBlock(row: c.row, col: c.col, kind: c.kind, hp: hp ?? unknownHP, hpKnown: hp != nil))
+        }
+        // Squares with a readable number are blocks even when they don't look like one (glowing special blocks).
+        for (key, hp) in reading.extraBlocks {
+            let parts = key.split(separator: ",").compactMap { Int($0) }
+            guard parts.count == 2, !blocks.contains(where: { $0.row == parts[0] && $0.col == parts[1] }) else { continue }
+            blocks.append(SolverBlock(row: parts[0], col: parts[1], kind: .square, hp: hp, hpKnown: true))
+            board.cells.append(DetectedCell(row: parts[0], col: parts[1], kind: .square))
         }
         let balls = reading.ballCount ?? defaultBallCount
         var input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
