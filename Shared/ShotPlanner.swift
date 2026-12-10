@@ -39,11 +39,14 @@ public enum ShotPlanner {
                 var h = base
                 h.ballRadius = r
                 h.launchX = min(max(input.launchX + dl, 0.2), Double(input.cols) - 0.2)
-                let pick = min(Solver.outcome(h, angle: result.angle).score,
-                               Solver.outcome(h, angle: result.angle - aimErr).score,
-                               Solver.outcome(h, angle: result.angle + aimErr).score)
+                // Every candidate is judged the same way: its worst result if the aim is a little off either side.
+                func worst(_ a: Double) -> Double {
+                    min(Solver.outcome(h, angle: a).score, Solver.outcome(h, angle: a - aimErr).score,
+                        Solver.outcome(h, angle: a + aimErr).score)
+                }
+                let pick = worst(result.angle)
                 var bestOther = 0.0
-                for c in result.candidates.dropFirst() { bestOther = max(bestOther, Solver.outcome(h, angle: c).score) }
+                for c in result.candidates.dropFirst() { bestOther = max(bestOther, worst(c)) }
                 total += w / 3
                 if pick >= 0.95 * bestOther { ok += w / 3 }
             }
