@@ -70,7 +70,7 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
     }
 
     static func placeholder() -> UIImage {
-        let size = CGSize(width: 960, height: 400)
+        let size = CGSize(width: 960, height: 470)
         let f = UIGraphicsImageRendererFormat(); f.scale = 1
         return UIGraphicsImageRenderer(size: size, format: f).image { _ in
             UIColor(white: 0.09, alpha: 1).setFill()

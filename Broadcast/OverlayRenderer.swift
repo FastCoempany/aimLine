@@ -11,7 +11,7 @@ enum OverlayRenderer {
     static let lineColor = UIColor(red: 1.0, green: 0.25, blue: 0.85, alpha: 1)
 
     // Wide and short, so the floating window fits in the strip under the game board.
-    static let canvas = CGSize(width: 960, height: 400)
+    static let canvas = CGSize(width: 960, height: 470)   // same shape as the panel under the board
 
     static func message(_ title: String, _ detail: String) -> UIImage {
         let size = canvas
@@ -26,7 +26,7 @@ enum OverlayRenderer {
         let board = plan.board
         let size = canvas
         let pad: CGFloat = 16
-        let cell = min((size.height - 2 * pad) / CGFloat(board.rows), 46)
+        let cell = min((size.height - 2 * pad) / CGFloat(board.rows), 52)
         let boardW = cell * CGFloat(board.cols)
         let textX = pad + boardW + 28, textW = size.width - textX - pad
         return UIGraphicsImageRenderer(size: size, format: format()).image { ctx in
@@ -41,19 +41,19 @@ enum OverlayRenderer {
                 else if r.angle < 90 { dir = String(format: "%.1f° right of straight up", 90 - r.angle) }
                 else { dir = String(format: "%.1f° left of straight up", r.angle - 90) }
                 let aimText = plan.landmark?.text ?? dir
-                draw(aimText, at: CGPoint(x: textX, y: 20), size: 44, weight: .heavy, color: lineColor, width: textW)
+                draw(aimText, at: CGPoint(x: textX, y: 18), size: 50, weight: .heavy, color: lineColor, width: textW)
                 let room = r.tolerance < 0.25 ? "precise shot, no room for error"
                     : r.tolerance < 1 ? String(format: "precise shot, ±%.2g°", r.tolerance)
                     : String(format: "forgiving, ±%.0f°", r.tolerance)
-                draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 190), size: 28, weight: .semibold, color: .white, width: textW)
+                draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 205), size: 32, weight: .semibold, color: .white, width: textW)
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
-                draw(stats, at: CGPoint(x: textX, y: 290), size: 24, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
+                draw(stats, at: CGPoint(x: textX, y: 330), size: 26, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
                 let learnText: String
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
                 else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
                 else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
-                draw(learnText, at: CGPoint(x: textX, y: 345), size: 22, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
+                draw(learnText, at: CGPoint(x: textX, y: 400), size: 24, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
             } else {
                 draw("No good shot found", at: CGPoint(x: textX, y: 30), size: 40, weight: .heavy, color: .white, width: textW)
             }
