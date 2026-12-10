@@ -65,13 +65,15 @@ final class Engine {
 
         guard let board = BoardDetector.detect(small) else {
             stableCount = 0
+            if lastState.hasPrefix("shot:") { resendIfStale(); return }
             send(OverlayRenderer.message("Looking for the board", "Switch to the game. If the game is open, this version may not recognise its colours yet."), state: "noboard")
             return
         }
-        let flyingThreshold = Int(board.cellSize * board.cellSize * 0.25)
+        // Balls in the air or the game's aim guide on screen: keep showing the last shot and wait.
+        let flyingThreshold = Int(board.cellSize * board.cellSize * 0.6)
         if board.flyingBallPixels > flyingThreshold {
-            stableCount = 0; solvedSignature = ""
-            send(OverlayRenderer.message("Shot in progress", "Next shot shows when the balls land."), state: "flying")
+            stableCount = 0
+            resendIfStale()
             return
         }
         guard board.launchX != nil else {

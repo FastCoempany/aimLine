@@ -62,10 +62,12 @@ public enum BoardDetector {
         if mx < 80 && b > r + 15 { return board }
         // AimLine's own floating window is drawn in neutral dark grey so it is never mistaken for the board.
         if mx < 70 && mx - mn < 14 { return hidden }
-        if r > 200 && g > 150 && g < 235 && b < 140 { return ball }
-        if r > 170 && g > 70 && g < 150 && b < 110 { return ring }
         if r > 215 && g > 215 && b > 215 { return white }
-        if mx > 110 { return block }
+        if mx > 90 {
+            // Blocks and balls come in many colours, so anything solid counts. The +ball ring's orange is kept apart.
+            if r > 170 && g > 70 && g < 150 && b < 110 { return ring }
+            return block
+        }
         return other
     }
 
@@ -101,10 +103,13 @@ public enum BoardDetector {
                 runStart = -1
             }
         }
-        let y0 = bestStart, y1 = bestEnd + 1
+        guard bestEnd > bestStart else { return nil }
+        let y1 = bestEnd + 1
         let cell = Double(x1 - x0) / Double(columns)
-        let rows = Int((Double(y1 - y0) / cell).rounded())
-        guard rows >= 6 && rows <= 16 else { return nil }
+        // A row packed with blocks breaks the run of board-coloured rows, so fall back to the game's 10 rows.
+        let runRows = Int((Double(y1 - bestStart) / cell).rounded())
+        let rows = runRows >= 9 ? min(runRows, 14) : 10
+        let y0 = max(0, Int((Double(y1) - Double(rows) * cell).rounded()))
 
         func frac(_ kind: UInt8, _ rx0: Int, _ ry0: Int, _ rx1: Int, _ ry1: Int) -> Double {
             let ax0 = max(rx0, 0), ay0 = max(ry0, 0), ax1 = min(rx1, w), ay1 = min(ry1, h)
@@ -114,23 +119,28 @@ public enum BoardDetector {
             return Double(c) / Double((ax1 - ax0) * (ay1 - ay0))
         }
 
+        func solid(_ rx0: Int, _ ry0: Int, _ rx1: Int, _ ry1: Int) -> Double {
+            frac(block, rx0, ry0, rx1, ry1) + frac(ring, rx0, ry0, rx1, ry1)
+        }
+
         var cells: [DetectedCell] = []
         let cs = Int(cell)
         let m = Int(Double(cs) * 0.12)
         for r in 0..<rows {
             for c in 0..<columns {
                 let cx0 = Int(Double(x0) + Double(c) * cell), cy0 = Int(Double(y0) + Double(r) * cell)
-                if frac(ring, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03 && frac(white, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03 {
+                if frac(ring, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03 && frac(white, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03
+                    && solid(cx0, cy0, cx0 + cs, cy0 + cs) < 0.45 {
                     cells.append(DetectedCell(row: r, col: c, kind: .extraBall)); continue
                 }
                 let ix0 = cx0 + m, iy0 = cy0 + m, n = cs - 2 * m, q = max(n / 3, 1)
-                let total = frac(block, ix0, iy0, ix0 + n, iy0 + n)
+                let total = solid(ix0, iy0, ix0 + n, iy0 + n)
                 if total < 0.25 { continue }
                 let corner: [Corner: Double] = [
-                    .topLeft: frac(block, ix0, iy0, ix0 + q, iy0 + q),
-                    .topRight: frac(block, ix0 + n - q, iy0, ix0 + n, iy0 + q),
-                    .bottomLeft: frac(block, ix0, iy0 + n - q, ix0 + q, iy0 + n),
-                    .bottomRight: frac(block, ix0 + n - q, iy0 + n - q, ix0 + n, iy0 + n),
+                    .topLeft: solid(ix0, iy0, ix0 + q, iy0 + q),
+                    .topRight: solid(ix0 + n - q, iy0, ix0 + n, iy0 + q),
+                    .bottomLeft: solid(ix0, iy0 + n - q, ix0 + q, iy0 + n),
+                    .bottomRight: solid(ix0 + n - q, iy0 + n - q, ix0 + n, iy0 + n),
                 ]
                 let full = corner.filter { $0.value > 0.5 }.map { $0.key }
                 let empty = corner.filter { $0.value < 0.15 }.map { $0.key }
@@ -146,15 +156,31 @@ public enum BoardDetector {
             }
         }
 
-        // Resting ball on the floor marks the launch point.
+        // The resting ball on the floor marks the launch point: the densest column of solid pixels in the floor band.
         let bandTop = Int(Double(y1) - cell * 0.45)
-        var sumX = 0, nBand = 0, flying = 0
-        for y in y0..<y1 {
-            for x in x0..<x1 where kinds[y * w + x] == ball {
-                if y >= bandTop { sumX += x; nBand += 1 } else { flying += 1 }
+        var hist = [Double](repeating: 0, count: x1 - x0)
+        for y in max(bandTop, 0)..<min(y1, h) {
+            for x in x0..<x1 { let k = kinds[y * w + x]; if k == block || k == ring { hist[x - x0] += 1 } }
+        }
+        let win = max(Int(cell * 0.3), 1)
+        var bestX = 0, bestSum = 0.0, run = 0.0
+        for i in 0..<hist.count {
+            run += hist[i]; if i >= win { run -= hist[i - win] }
+            if run > bestSum { bestSum = run; bestX = i - win / 2 }
+        }
+        let launch: Double? = bestSum >= 3 ? Double(max(bestX, 0)) / cell : nil
+
+        // Solid pixels in empty cells above the floor: balls in the air or the game's own aim guide.
+        let occupied = Set(cells.map { $0.row * 100 + $0.col })
+        var flying = 0
+        for r in 0..<rows {
+            for c in 0..<columns where !occupied.contains(r * 100 + c) {
+                let cx0 = Int(Double(x0) + Double(c) * cell), cy0 = Int(Double(y0) + Double(r) * cell)
+                let ye = min(cy0 + cs, bandTop, h)
+                guard ye > cy0 else { continue }
+                for y in cy0..<ye { for x in cx0..<min(cx0 + cs, w) { let k = kinds[y * w + x]; if k == block || k == ring { flying += 1 } } }
             }
         }
-        let launch: Double? = nBand >= 3 ? (Double(sumX) / Double(nBand) - Double(x0)) / cell : nil
 
         return DetectedBoard(originX: Double(x0), originY: Double(y0), cellSize: cell, cols: columns, rows: rows,
                              cells: cells, launchX: launch, flyingBallPixels: flying, imageWidth: w)
