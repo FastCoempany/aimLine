@@ -202,26 +202,39 @@ public enum Solver {
     public static func solve(_ input: SolverInput) -> ShotResult? {
         guard input.launchX > 0, input.launchX < Double(input.cols) else { return nil }
         let edges = buildEdges(input)
-        var angles: [Double] = []
+        // Coarse pass every 1°, then a fine pass every 0.25° around the three best coarse angles.
+        func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore }
+        var coarse: [Double] = []
         var a = input.minAngle
-        while a <= input.maxAngle + 1e-9 { angles.append(a); a += input.angleStep }
-        var raw: [Double] = []
-        var outcomes: [SimOutcome] = []
-        for ang in angles {
-            let o = simulate(input, edges: edges, angle: ang, balls: input.ballCount, recordPath: false)
-            raw.append(Double(o.damage) + 300 * Double(o.pickups) + o.killScore)
-            outcomes.append(o)
+        while a <= input.maxAngle + 1e-9 { coarse.append(a); a += max(input.angleStep, 1.0) }
+        guard !coarse.isEmpty else { return nil }
+        var cache: [Double: SimOutcome] = [:]
+        func run(_ ang: Double) -> SimOutcome {
+            let key = (ang * 1000).rounded() / 1000
+            if let o = cache[key] { return o }
+            let o = simulate(input, edges: edges, angle: key, balls: input.ballCount, recordPath: false)
+            cache[key] = o; return o
         }
-        guard !raw.isEmpty else { return nil }
-        // Favour angles whose neighbours also score well, so a slightly-off aim still works.
+        func smoothed(_ ang: Double, step: Double) -> Double {
+            let l = scoreOf(run(max(ang - step, input.minAngle))), c = scoreOf(run(ang)), r = scoreOf(run(min(ang + step, input.maxAngle)))
+            return (l + 2 * c + r) / 4
+        }
+        let ranked = coarse.map { ($0, smoothed($0, step: 1.0)) }.sorted { $0.1 > $1.1 }
+        var fine: [Double] = []
+        for (c, _) in ranked.prefix(3) {
+            var f = max(c - 0.75, input.minAngle)
+            while f <= min(c + 0.75, input.maxAngle) + 1e-9 { fine.append(f); f += 0.25 }
+        }
+        var angles = fine
         var bestIndex = 0, bestScore = -Double.greatestFiniteMagnitude
-        for i in 0..<raw.count {
-            let l = raw[max(i - 1, 0)], r = raw[min(i + 1, raw.count - 1)]
-            let s = (l + 2 * raw[i] + r) / 4
+        for (i, ang) in angles.enumerated() {
+            let s = smoothed(ang, step: 0.5)
             if s > bestScore { bestScore = s; bestIndex = i }
         }
+        let outcomes = angles.map { run($0) }
+        if angles.isEmpty { angles = [ranked[0].0]; bestIndex = 0 }
         let ang = angles[bestIndex]
-        let o = outcomes[bestIndex]
+        let o = outcomes.isEmpty ? run(ang) : outcomes[bestIndex]
         let pathRun = simulate(input, edges: edges, angle: ang, balls: 1, recordPath: true)
         return ShotResult(angle: ang, damage: o.damage, kills: o.kills, pickups: o.pickups,
                           score: bestScore, path: pathRun.path)
