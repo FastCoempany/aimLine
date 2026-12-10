@@ -15,6 +15,8 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
     @Published var isActive = false
     @Published var isPossible = false
     @Published var lastUpdate: Date?
+    @Published var readerConnected = false
+    @Published var listening = false
     private var possibleObservation: NSKeyValueObservation?
 
     override init() {
@@ -43,6 +45,8 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
         receiver.onLog = { [weak self] line in self?.logs.append(line); self?.brain.learn(from: line) }
         brain.sendParams = { [weak self] data in self?.receiver.send(type: 3, data) }
         receiver.onConnect = { [weak self] in self?.brain.pushParams() }
+        receiver.onStatus = { [weak self] n in DispatchQueue.main.async { self?.readerConnected = n > 0 } }
+        receiver.onListening = { [weak self] ok in DispatchQueue.main.async { self?.listening = ok } }
         receiver.start()
         enqueue(Self.placeholder())
         keepAlive = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -74,7 +78,7 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
             let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 46, weight: .bold), .foregroundColor: UIColor.white]
             ("AimLine" as NSString).draw(at: CGPoint(x: 36, y: 110), withAttributes: a)
             let b: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 32), .foregroundColor: UIColor(white: 0.8, alpha: 1)]
-            ("Start the broadcast, then drag this window under the board." as NSString).draw(at: CGPoint(x: 36, y: 185), withAttributes: b)
+            ("Waiting for the screen reader. Start the broadcast." as NSString).draw(at: CGPoint(x: 36, y: 185), withAttributes: b)
         }
     }
 

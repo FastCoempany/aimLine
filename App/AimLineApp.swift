@@ -40,10 +40,7 @@ struct ContentView: View {
                 BrainPanel(brain: pip.brain)
                 RecorderPanel(logs: pip.logs)
 
-                if let t = pip.lastUpdate {
-                    Text("Last update from the screen reader: \(t.formatted(date: .omitted, time: .standard))")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                StatusPanel(pip: pip)
                 Text("To stop: tap the red status bar or the Control Center record button, then close the floating window.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -127,5 +124,29 @@ struct RecorderPanel: View {
                     .buttonStyle(.bordered)
             }
         }
+    }
+}
+
+
+struct StatusPanel: View {
+    @ObservedObject var pip: PiPController
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Status").font(.headline)
+                line(pip.listening, "App is ready for the screen reader", "App could not open its connection. Close and reopen AimLine.")
+                line(pip.readerConnected, "Screen reader connected", "Screen reader not connected. Start (or stop and restart) the broadcast.")
+                if let t = pip.lastUpdate {
+                    let secs = Int(ctx.date.timeIntervalSince(t))
+                    line(secs < 10, "Last picture \(secs)s ago", "Last picture \(secs)s ago. The broadcast may have stopped.")
+                } else {
+                    line(false, "", "No pictures from the screen reader yet")
+                }
+            }
+        }
+    }
+    private func line(_ ok: Bool, _ good: String, _ bad: String) -> some View {
+        Label(ok ? good : bad, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            .font(.footnote).foregroundStyle(ok ? .green : .orange)
     }
 }

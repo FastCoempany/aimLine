@@ -9,6 +9,8 @@ final class FrameReceiver {
     var onImage: ((UIImage) -> Void)?
     var onLog: ((Data) -> Void)?
     var onConnect: (() -> Void)?
+    var onStatus: ((Int) -> Void)?
+    var onListening: ((Bool) -> Void)?   // number of live connections from the screen reader
     private var connections: [NWConnection] = []
 
     func start() {
@@ -20,7 +22,9 @@ final class FrameReceiver {
             let l = try NWListener(using: params, on: 47321)
             l.newConnectionHandler = { [weak self] c in self?.accept(c) }
             l.stateUpdateHandler = { [weak self] state in
+                if case .ready = state { self?.onListening?(true) }
                 if case .failed = state {
+                    self?.onListening?(false)
                     self?.listener?.cancel(); self?.listener = nil
                     self?.queue.asyncAfter(deadline: .now() + 1) { self?.start() }
                 }
@@ -36,8 +40,8 @@ final class FrameReceiver {
         connections.append(c)
         c.stateUpdateHandler = { [weak self] state in
             switch state {
-            case .ready: self?.onConnect?()
-            case .failed, .cancelled: self?.connections.removeAll { $0 === c }
+            case .ready: self?.onConnect?(); self?.onStatus?(self?.connections.count ?? 0)
+            case .failed, .cancelled: self?.connections.removeAll { $0 === c }; self?.onStatus?(self?.connections.count ?? 0)
             default: break
             }
         }
