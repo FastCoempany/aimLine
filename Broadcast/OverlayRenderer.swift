@@ -22,7 +22,7 @@ enum OverlayRenderer {
         }
     }
 
-    static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams()) -> UIImage {
+    static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams(), liveAngle: Double? = nil) -> UIImage {
         let board = plan.board
         let size = canvas
         let pad: CGFloat = 16
@@ -45,7 +45,16 @@ enum OverlayRenderer {
                 let room = r.tolerance < 0.25 ? "precise shot, no room for error"
                     : r.tolerance < 1 ? String(format: "precise shot, ±%.2g°", r.tolerance)
                     : String(format: "forgiving, ±%.0f°", r.tolerance)
-                draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 205), size: 32, weight: .semibold, color: .white, width: textW)
+                if let live = liveAngle {
+                    let diff = r.angle - live          // positive: the line needs to turn left (counter-clockwise)
+                    let ok = abs(diff) <= max(r.tolerance, 0.25)
+                    let msg = ok ? "ON TARGET — shoot" : String(format: "Turn the line %@ %.1f°", diff > 0 ? "LEFT" : "RIGHT", abs(diff))
+                    draw(msg, at: CGPoint(x: textX, y: 200), size: 40, weight: .heavy,
+                         color: ok ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), width: textW)
+                    draw(room, at: CGPoint(x: textX, y: 262), size: 26, weight: .semibold, color: .white, width: textW)
+                } else {
+                    draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 205), size: 32, weight: .semibold, color: .white, width: textW)
+                }
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
                 draw(stats, at: CGPoint(x: textX, y: 330), size: 26, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
@@ -104,6 +113,16 @@ enum OverlayRenderer {
                 line.move(to: pts[0]); pts.dropFirst().forEach { line.addLine(to: $0) }
                 line.lineWidth = 5; line.lineJoinStyle = .round; line.lineCapStyle = .round
                 lineColor.setStroke(); line.stroke()
+            }
+            // The player's current aim, read from the game's guide.
+            if let live = liveAngle, let lx = board.launchX {
+                let start = CGPoint(x: CGFloat(lx) * cell, y: cell * CGFloat(board.rows) - cell * 0.165)
+                let a = live * .pi / 180
+                let len = cell * 4
+                let cur = UIBezierPath()
+                cur.move(to: start); cur.addLine(to: CGPoint(x: start.x + CGFloat(cos(a)) * len, y: start.y - CGFloat(sin(a)) * len))
+                cur.lineWidth = 4; cur.setLineDash([8, 6], count: 2, phase: 0)
+                UIColor(red: 0.3, green: 0.9, blue: 1, alpha: 1).setStroke(); cur.stroke()
             }
             // Aim point.
             if let m = plan.landmark {

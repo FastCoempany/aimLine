@@ -52,7 +52,7 @@ public struct DetectedBoard {
     public var signature: String {
         let c = cells.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
             .map { "\($0.row),\($0.col),\($0.kind)" }.joined(separator: ";")
-        let l = launchX.map { String(format: "%.1f", ($0 * 4).rounded() / 4) } ?? "-"
+        let l = launchX.map { String(format: "%.1f", ($0 * 2).rounded() / 2) } ?? "-"
         return "\(rows)x\(cols)|\(l)|\(c)"
     }
 }

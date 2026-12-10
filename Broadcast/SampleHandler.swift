@@ -33,6 +33,9 @@ final class Engine {
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
     private var previousBlobs: [BallBlob] = []
+    private var currentPlan: ShotPlanner.Plan?
+    private var lastGuideAngle: Double?
+    private var lastGuideDraw = Date.distantPast
 
     private var lastSignature = ""
     private var stableCount = 0
@@ -113,7 +116,10 @@ final class Engine {
 
         let sig = board.signature
         if sig == lastSignature { stableCount += 1 } else { stableCount = 0; lastSignature = sig }
-        guard sig != solvedSignature else { resendIfStale(); return }
+        if sig == solvedSignature {
+            liveAim(board)
+            return
+        }
         // Two matching frames in a row means the board has stopped moving: read the numbers and plan properly.
         guard stableCount >= 1 else { resendIfStale(); return }
 
@@ -122,9 +128,27 @@ final class Engine {
         let scale = Double(full.width) / Double(Engine.detectWidth)
         guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
         solvedSignature = sig
+        currentPlan = plan
+        lastGuideAngle = nil
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
         let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
+    }
+
+    /// While the player drags, compare the game's aim guide with the suggested shot and say which way to turn.
+    private func liveAim(_ board: DetectedBoard) {
+        guard let plan = currentPlan, let launch = plan.board.launchX else { resendIfStale(); return }
+        let blockCells = Set(plan.board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
+        let a = GuideReader.angle(board: board, launchX: launch, blockCells: blockCells)
+        let changed: Bool
+        switch (a, lastGuideAngle) {
+        case (nil, nil): changed = false
+        case let (x?, y?): changed = abs(x - y) >= 0.1
+        default: changed = true
+        }
+        guard changed, Date().timeIntervalSince(lastGuideDraw) > 0.1 else { resendIfStale(); return }
+        lastGuideAngle = a; lastGuideDraw = Date()
+        send(OverlayRenderer.shot(plan, learned: params, liveAngle: a), state: "live:\(a ?? -1):\(Date().timeIntervalSince1970)")
     }
 
     private func send(_ image: UIImage, state: String) {
