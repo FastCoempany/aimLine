@@ -10,22 +10,29 @@ enum OverlayRenderer {
     static let unknownBlockColor = UIColor(white: 0.22, alpha: 1)
     static let lineColor = UIColor(red: 1.0, green: 0.25, blue: 0.85, alpha: 1)
 
+    // Wide and short, so the floating window fits in the strip under the game board.
+    static let canvas = CGSize(width: 960, height: 400)
+
     static func message(_ title: String, _ detail: String) -> UIImage {
-        let size = CGSize(width: width, height: 300)
+        let size = canvas
         return UIGraphicsImageRenderer(size: size, format: format()).image { _ in
             bg.setFill(); UIRectFill(CGRect(origin: .zero, size: size))
-            draw(title, at: CGPoint(x: 20, y: 90), size: 30, weight: .bold, color: .white)
-            draw(detail, at: CGPoint(x: 20, y: 140), size: 20, weight: .regular, color: UIColor(white: 0.8, alpha: 1), width: width - 40)
+            draw(title, at: CGPoint(x: 36, y: 110), size: 46, weight: .bold, color: .white, width: size.width - 72)
+            draw(detail, at: CGPoint(x: 36, y: 185), size: 32, weight: .regular, color: UIColor(white: 0.8, alpha: 1), width: size.width - 72)
         }
     }
 
     static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams()) -> UIImage {
         let board = plan.board
-        let cell = width / CGFloat(board.cols)
-        let size = CGSize(width: width, height: header + cell * CGFloat(board.rows))
+        let size = canvas
+        let pad: CGFloat = 16
+        let cell = min((size.height - 2 * pad) / CGFloat(board.rows), 46)
+        let boardW = cell * CGFloat(board.cols)
+        let textX = pad + boardW + 28, textW = size.width - textX - pad
         return UIGraphicsImageRenderer(size: size, format: format()).image { ctx in
             let g = ctx.cgContext
             bg.setFill(); UIRectFill(CGRect(origin: .zero, size: size))
+            let width = boardW   // the board drawing below uses this for its grid lines
 
             // Header: what to aim at, then the angle, then what to expect.
             if let r = plan.result {
@@ -34,24 +41,24 @@ enum OverlayRenderer {
                 else if r.angle < 90 { dir = String(format: "%.1f° right of straight up", 90 - r.angle) }
                 else { dir = String(format: "%.1f° left of straight up", r.angle - 90) }
                 let aimText = plan.landmark?.text ?? dir
-                draw(aimText, at: CGPoint(x: 14, y: 8), size: 24, weight: .heavy, color: lineColor, width: width - 28)
+                draw(aimText, at: CGPoint(x: textX, y: 20), size: 44, weight: .heavy, color: lineColor, width: textW)
                 let room = r.tolerance < 0.25 ? "precise shot, no room for error"
                     : r.tolerance < 1 ? String(format: "precise shot, ±%.2g°", r.tolerance)
                     : String(format: "forgiving, ±%.0f°", r.tolerance)
-                draw((plan.landmark == nil ? "" : dir + " · ") + room, at: CGPoint(x: 14, y: 70), size: 16, weight: .semibold, color: .white, width: width - 28)
+                draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 190), size: 28, weight: .semibold, color: .white, width: textW)
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
-                draw(stats, at: CGPoint(x: 14, y: 94), size: 15, weight: .medium, color: UIColor(white: 0.85, alpha: 1))
+                draw(stats, at: CGPoint(x: textX, y: 290), size: 24, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
                 let learnText: String
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
                 else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
                 else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
-                draw(learnText, at: CGPoint(x: 14, y: 116), size: 14, weight: .regular, color: UIColor(white: 0.65, alpha: 1))
+                draw(learnText, at: CGPoint(x: textX, y: 345), size: 22, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
             } else {
-                draw("No good shot found", at: CGPoint(x: 14, y: 20), size: 26, weight: .heavy, color: .white)
+                draw("No good shot found", at: CGPoint(x: textX, y: 30), size: 40, weight: .heavy, color: .white, width: textW)
             }
 
-            g.translateBy(x: 0, y: header)
+            g.translateBy(x: pad, y: pad)
             // Grid.
             UIColor(white: 1, alpha: 0.06).setStroke()
             for i in 0...board.cols { g.move(to: CGPoint(x: CGFloat(i) * cell, y: 0)); g.addLine(to: CGPoint(x: CGFloat(i) * cell, y: cell * CGFloat(board.rows))) }
@@ -117,7 +124,7 @@ enum OverlayRenderer {
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true; return f
     }
 
-    private static func draw(_ s: String, at p: CGPoint, size: CGFloat, weight: UIFont.Weight, color: UIColor, width: CGFloat = 380) {
+    private static func draw(_ s: String, at p: CGPoint, size: CGFloat, weight: UIFont.Weight, color: UIColor, width: CGFloat = 900) {
         let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color]
         (s as NSString).draw(with: CGRect(x: p.x, y: p.y, width: width, height: 200), options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
     }

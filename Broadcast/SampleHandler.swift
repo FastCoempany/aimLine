@@ -101,7 +101,7 @@ final class Engine {
         }
         if recorder.isRecordingShot { recorder.activeFrame(board: board, image: small, canStart: false) }
         guard board.launchX != nil else {
-            send(OverlayRenderer.message("Waiting for the balls", "Can't see the resting ball on the floor yet."), state: "nolaunch")
+            send(OverlayRenderer.message("Can't see your ball", "If this window covers the bottom of the board, drag it lower."), state: "nolaunch")
             return
         }
 
