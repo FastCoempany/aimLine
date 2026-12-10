@@ -11,6 +11,7 @@ public enum ShotPlanner {
         public var input: SolverInput
         public var result: ShotResult?
         public var ballCountWasRead: Bool
+        public var ballCountShown: Int
     }
 
     public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true) -> Plan? {
@@ -28,6 +29,6 @@ public enum ShotPlanner {
         let balls = reading.ballCount ?? defaultBallCount
         let input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
                                 launchX: launch, ballRadius: 0.165, ballCount: min(balls, 60))
-        return Plan(board: board, input: input, result: Solver.solve(input), ballCountWasRead: reading.ballCount != nil)
+        return Plan(board: board, input: input, result: Solver.solve(input), ballCountWasRead: reading.ballCount != nil, ballCountShown: balls)
     }
 }

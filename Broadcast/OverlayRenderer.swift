@@ -34,7 +34,7 @@ enum OverlayRenderer {
                 else if r.angle < 90 { dir = String(format: "%.1f° right of straight up", 90 - r.angle) }
                 else { dir = String(format: "%.1f° left of straight up", r.angle - 90) }
                 draw(dir, at: CGPoint(x: 14, y: 10), size: 26, weight: .heavy, color: lineColor)
-                let ballsText = plan.ballCountWasRead ? "\(plan.input.ballCount) balls" : "\(plan.input.ballCount) balls (guess)"
+                let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 draw("Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)",
                      at: CGPoint(x: 14, y: 50), size: 16, weight: .medium, color: UIColor(white: 0.85, alpha: 1))
             } else {

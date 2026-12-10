@@ -24,7 +24,7 @@ guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: sc
     print("FAIL: no launch point"); exit(3)
 }
 print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
-print("balls:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
+print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
 print(String(format: "BEST angle=%.1f dmg=%d kills=%d pickups=%d time=%.2fs", r.angle, r.damage, r.kills, r.pickups, Date().timeIntervalSince(t0)))
 
