@@ -3,7 +3,7 @@ import UIKit
 /// Draws the picture that shows in the floating window: a copy of the board with the best shot line.
 enum OverlayRenderer {
     static let width: CGFloat = 400
-    static let header: CGFloat = 112
+    static let header: CGFloat = 142
 
     static let bg = UIColor(white: 0.09, alpha: 1)   // neutral grey: the detector ignores it
     static let blockColor = UIColor(white: 0.36, alpha: 1)
@@ -27,21 +27,23 @@ enum OverlayRenderer {
             let g = ctx.cgContext
             bg.setFill(); UIRectFill(CGRect(origin: .zero, size: size))
 
-            // Header: angle and direction.
+            // Header: what to aim at, then the angle, then what to expect.
             if let r = plan.result {
                 let dir: String
                 if abs(r.angle - 90) < 0.5 { dir = "straight up" }
                 else if r.angle < 90 { dir = String(format: "%.1f° right of straight up", 90 - r.angle) }
                 else { dir = String(format: "%.1f° left of straight up", r.angle - 90) }
-                draw(dir, at: CGPoint(x: 14, y: 10), size: 26, weight: .heavy, color: lineColor)
+                let aimText = plan.landmark?.text ?? dir
+                draw(aimText, at: CGPoint(x: 14, y: 8), size: 24, weight: .heavy, color: lineColor, width: width - 28)
+                draw(plan.landmark == nil ? "" : dir, at: CGPoint(x: 14, y: 70), size: 16, weight: .semibold, color: .white)
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
-                draw("Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)",
-                     at: CGPoint(x: 14, y: 50), size: 16, weight: .medium, color: UIColor(white: 0.85, alpha: 1))
+                let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
+                draw(stats, at: CGPoint(x: 14, y: 94), size: 15, weight: .medium, color: UIColor(white: 0.85, alpha: 1))
                 let learnText: String
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
                 else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
                 else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
-                draw(learnText, at: CGPoint(x: 14, y: 78), size: 15, weight: .regular, color: UIColor(white: 0.7, alpha: 1))
+                draw(learnText, at: CGPoint(x: 14, y: 116), size: 14, weight: .regular, color: UIColor(white: 0.65, alpha: 1))
             } else {
                 draw("No good shot found", at: CGPoint(x: 14, y: 20), size: 26, weight: .heavy, color: .white)
             }
@@ -92,6 +94,12 @@ enum OverlayRenderer {
                 line.move(to: pts[0]); pts.dropFirst().forEach { line.addLine(to: $0) }
                 line.lineWidth = 5; line.lineJoinStyle = .round; line.lineCapStyle = .round
                 lineColor.setStroke(); line.stroke()
+            }
+            // Aim point.
+            if let m = plan.landmark {
+                let c = CGPoint(x: CGFloat(m.point.x) * cell, y: CGFloat(m.point.y) * cell)
+                let ring = UIBezierPath(ovalIn: CGRect(x: c.x - cell * 0.32, y: c.y - cell * 0.32, width: cell * 0.64, height: cell * 0.64))
+                ring.lineWidth = 4; UIColor.white.setStroke(); ring.stroke()
             }
             // Launcher.
             if let lx = board.launchX {

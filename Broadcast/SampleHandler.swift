@@ -36,6 +36,7 @@ final class Engine {
     private var lastSignature = ""
     private var stableCount = 0
     private var solvedSignature = ""
+    private var quickSignature = ""
     private var lastState = ""
     private var lastSentImage: Data?
     private var lastSentAt = Date.distantPast
@@ -107,8 +108,17 @@ final class Engine {
 
         let sig = board.signature
         if sig == lastSignature { stableCount += 1 } else { stableCount = 0; lastSignature = sig }
-        // Two matching frames in a row means the board has stopped moving.
-        guard stableCount >= 1, sig != solvedSignature else { resendIfStale(); return }
+        guard sig != solvedSignature else { resendIfStale(); return }
+        // First frame of a new board: a quick answer straight away, without reading the numbers.
+        if stableCount == 0 && quickSignature != sig {
+            quickSignature = sig
+            if let q = ShotPlanner.plan(fullImage: smallCG, board: board, detectScale: 1, params: params, quick: true) {
+                send(OverlayRenderer.shot(q, learned: params), state: "quick:\(sig)")
+            }
+            return
+        }
+        // Two matching frames in a row means the board has stopped moving: read the numbers and plan properly.
+        guard stableCount >= 1 else { resendIfStale(); return }
 
         // Full-size copy only when a new board needs its numbers read.
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
