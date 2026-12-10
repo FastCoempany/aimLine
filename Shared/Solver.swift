@@ -47,6 +47,9 @@ public struct SolverInput {
     public var minAngle: Double = 10       // degrees above horizontal
     public var maxAngle: Double = 170
     public var angleStep: Double = 0.5
+    /// When the physics is still uncertain, judge each angle by its worst result within ±1°, so only forgiving
+    /// shots win.
+    public var robust: Bool = false
 }
 
 public struct ShotResult {
@@ -58,6 +61,17 @@ public struct ShotResult {
     public var path: [Vec2]                // path of the first ball, launch point first
     /// How far off the aim can be (degrees either side) and still do at least 90% as well.
     public var tolerance: Double = 0
+    /// The best few distinct angles found (best first), for the self-check.
+    public var candidates: [Double] = []
+    /// Score of the chosen angle on its own (not smoothed).
+    public var rawScore: Double = 0
+}
+
+/// The predicted result of one angle.
+public struct ShotOutcome {
+    public var score: Double
+    public var damage: Int
+    public var kills: Int
 }
 
 struct Edge {
@@ -225,11 +239,18 @@ public enum Solver {
         simulate(input, edges: buildEdges(input), angle: angle, balls: balls, recordPath: false).hitsPerBlock
     }
 
+    static func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore }
+
+    /// Predicted result of a full volley at one angle.
+    public static func outcome(_ input: SolverInput, angle: Double) -> ShotOutcome {
+        let o = simulate(input, edges: buildEdges(input), angle: angle, balls: input.ballCount, recordPath: false)
+        return ShotOutcome(score: scoreOf(o), damage: o.damage, kills: o.kills)
+    }
+
     public static func solve(_ input: SolverInput) -> ShotResult? {
         guard input.launchX > 0, input.launchX < Double(input.cols) else { return nil }
         let edges = buildEdges(input)
         // Coarse pass every 1°, then a fine pass every 0.25° around the three best coarse angles.
-        func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore }
         var coarse: [Double] = []
         var a = input.minAngle
         while a <= input.maxAngle + 1e-9 { coarse.append(a); a += max(input.angleStep, 1.0) }
@@ -242,6 +263,15 @@ public enum Solver {
             cache[key] = o; return o
         }
         func smoothed(_ ang: Double, step: Double) -> Double {
+            if input.robust {
+                // worst case within ±1°: a shot only wins if being a little off doesn't ruin it
+                var worst = scoreOf(run(ang))
+                for d in [-1.0, -0.5, 0.5, 1.0] {
+                    let a = min(max(ang + d, input.minAngle), input.maxAngle)
+                    worst = min(worst, scoreOf(run(a)))
+                }
+                return worst
+            }
             let l = scoreOf(run(max(ang - step, input.minAngle))), c = scoreOf(run(ang)), r = scoreOf(run(min(ang + step, input.maxAngle)))
             return (l + 2 * c + r) / 4
         }
@@ -271,6 +301,13 @@ public enum Solver {
         var result = ShotResult(angle: ang, damage: o.damage, kills: o.kills, pickups: o.pickups,
                                 score: bestScore, path: pathRun.path)
         result.tolerance = min(lo, hi)
+        result.rawScore = bestRaw
+        // Best few distinct shots (at least 2° apart) for the self-check.
+        var picks: [Double] = [ang]
+        for (c, _) in ranked where picks.count < 5 {
+            if picks.allSatisfy({ abs($0 - c) >= 2 }) { picks.append(c) }
+        }
+        result.candidates = picks
         return result
     }
 }

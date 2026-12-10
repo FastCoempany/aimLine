@@ -22,7 +22,17 @@ enum OverlayRenderer {
         }
     }
 
-    static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams(), liveAngle: Double? = nil) -> UIImage {
+    /// What the player is aiming at right now, read from the game's guide.
+    struct Live {
+        var angle: Double
+        var onTarget: Bool
+        var ratio: Double      // how well this aim does compared with the best shot
+        var damage: Int
+        var kills: Int
+    }
+
+    static func shot(_ plan: ShotPlanner.Plan, learned: PhysicsParams = PhysicsParams(), live: Live? = nil) -> UIImage {
+        let liveAngle = live?.angle
         let board = plan.board
         let size = canvas
         let pad: CGFloat = 16
@@ -32,6 +42,10 @@ enum OverlayRenderer {
         return UIGraphicsImageRenderer(size: size, format: format()).image { ctx in
             let g = ctx.cgContext
             bg.setFill(); UIRectFill(CGRect(origin: .zero, size: size))
+            if live?.onTarget == true {
+                let frame = UIBezierPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: 7, dy: 7))
+                frame.lineWidth = 14; UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1).setStroke(); frame.stroke()
+            }
             let width = boardW   // the board drawing below uses this for its grid lines
 
             // Header: what to aim at, then the angle, then what to expect.
@@ -45,24 +59,29 @@ enum OverlayRenderer {
                 let room = r.tolerance < 0.25 ? "precise shot, no room for error"
                     : r.tolerance < 1 ? String(format: "precise shot, ±%.2g°", r.tolerance)
                     : String(format: "forgiving, ±%.0f°", r.tolerance)
-                if let live = liveAngle {
-                    let diff = r.angle - live          // positive: the line needs to turn left (counter-clockwise)
-                    let ok = abs(diff) <= max(r.tolerance, 0.25)
-                    let msg = ok ? "ON TARGET — shoot" : String(format: "Turn the line %@ %.1f°", diff > 0 ? "LEFT" : "RIGHT", abs(diff))
-                    draw(msg, at: CGPoint(x: textX, y: 200), size: 40, weight: .heavy,
-                         color: ok ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), width: textW)
-                    draw(room, at: CGPoint(x: textX, y: 262), size: 26, weight: .semibold, color: .white, width: textW)
+                if let lv = live {
+                    let diff = r.angle - lv.angle          // positive: the line needs to turn left (counter-clockwise)
+                    let msg = lv.onTarget ? "ON TARGET — shoot"
+                        : String(format: "Turn the line %@ %.1f°", diff > 0 ? "LEFT" : "RIGHT", abs(diff))
+                    draw(msg, at: CGPoint(x: textX, y: 196), size: 40, weight: .heavy,
+                         color: lv.onTarget ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), width: textW)
+                    draw(String(format: "Your aim: hits %d · clears %d · %.0f%% of the best shot", lv.damage, lv.kills, min(lv.ratio, 1.5) * 100),
+                         at: CGPoint(x: textX, y: 252), size: 24, weight: .semibold, color: .white, width: textW)
                 } else {
                     draw((plan.landmark == nil ? "" : dir + "\n") + room, at: CGPoint(x: textX, y: 205), size: 32, weight: .semibold, color: .white, width: textW)
                 }
                 let ballsText = plan.ballCountWasRead ? "\(plan.ballCountShown) balls" : "\(plan.ballCountShown) balls (guess)"
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
-                draw(stats, at: CGPoint(x: textX, y: 330), size: 26, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
+                let conf = plan.confidence >= 0.97 ? "97%+ sure this is the best shot"
+                    : String(format: "%.0f%% sure this is the best shot", plan.confidence * 100)
+                draw(conf, at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
+                     color: plan.confidence >= 0.97 ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(white: 0.9, alpha: 1), width: textW)
+                draw(stats, at: CGPoint(x: textX, y: 340), size: 22, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
                 let learnText: String
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
                 else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
                 else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
-                draw(learnText, at: CGPoint(x: textX, y: 400), size: 24, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
+                draw(learnText + (learned.robust ? " · forgiving shots only" : ""), at: CGPoint(x: textX, y: 405), size: 22, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
             } else {
                 draw("No good shot found", at: CGPoint(x: textX, y: 30), size: 40, weight: .heavy, color: .white, width: textW)
             }

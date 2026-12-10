@@ -9,6 +9,14 @@ public struct PhysicsParams: Codable, Equatable {
     /// Shots the learning has seen, and how well the current physics predicts them (0...1, nil until enough shots).
     public var shotsLearned: Int = 0
     public var accuracy: Double?
+    /// How believable each ball size still is, given the shots seen so far (used by the self-check).
+    public var radiusCandidates: [Double] = []
+    public var radiusWeights: [Double] = []
+    /// While predictions are under 70% right, only suggest shots that survive being a little off.
+    public var robust: Bool = true
+    /// Shots where the player took the suggested shot, and how often the prediction held on those.
+    public var followedShots: Int = 0
+    public var followedAccuracy: Double?
     public init() {}
 }
 
@@ -37,6 +45,9 @@ public struct TurnFacts: Codable {
     public var newCells: [RecordedCell]    // cells in the rows that dropped in
     public var ballColours: [String: Int]  // pink / yellow / other ball counts seen in flight (largest single frame)
     public var framesPerSecond: Double?    // how fast the screen reader actually read during this shot
+    public var suggestedAngle: Double? = nil
+    /// True when the shot fired was within 1° of AimLine's suggestion.
+    public var followed: Bool = false
 }
 
 public enum TurnAnalysis {
@@ -121,7 +132,9 @@ public enum TurnAnalysis {
         return TurnFacts(time: before.time, rows: before.rows, cols: before.cols, launchX: launchX, aimAngle: aim,
                          ballsBefore: before.ballCount, ballsAfter: after.ballCount, rowsDropped: bestK,
                          blocks: blocks, unreadBlocks: unread, rings: rings,
-                         newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps)
+                         newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps,
+                         suggestedAngle: before.suggestedAngle,
+                         followed: before.suggestedAngle.map { abs($0 - aim) <= 1 } ?? false)
     }
 }
 
@@ -158,24 +171,40 @@ public enum Calibrator {
         return (right, facts.blocks.count)
     }
 
-    /// Picks the ball size that best explains the recent shots and learns the steepest/flattest aims actually used.
+    /// Picks the ball size that best explains the recent shots, keeps how believable every other size still is,
+    /// and learns the flattest aims actually used. Shots where the suggestion was followed count three times.
     public static func fit(_ history: [TurnFacts], current: PhysicsParams) -> PhysicsParams {
         var p = current
         p.shotsLearned = history.count
-        let recent = Array(history.suffix(120)).filter { !$0.blocks.isEmpty }
+        let recent = Array(history.suffix(150)).filter { !$0.blocks.isEmpty }
         guard recent.count >= 3 else { return p }
-        var best = (radius: current.ballRadius, acc: -1.0)
+        var accs: [Double] = []
+        var followedRight = 0, followedTotal = 0
         for r in radiusCandidates {
-            var right = 0, total = 0
-            for f in recent { let s = score(f, radius: r); right += s.right; total += s.total }
-            let acc = total > 0 ? Double(right) / Double(total) : 0
-            if acc > best.acc + 0.005 || (abs(acc - best.acc) <= 0.005 && abs(r - current.ballRadius) < abs(best.radius - current.ballRadius)) {
-                best = (r, acc)
+            var right = 0.0, total = 0.0
+            for f in recent {
+                let s = score(f, radius: r)
+                let w = f.followed ? 3.0 : 1.0
+                right += w * Double(s.right); total += w * Double(s.total)
             }
+            accs.append(total > 0 ? right / total : 0)
         }
-        p.ballRadius = best.radius
-        p.accuracy = best.acc
-        // Angle limits: the flattest shots you have actually fired show how flat the game lets you aim.
+        var bestIndex = 0
+        for i in 1..<accs.count where accs[i] > accs[bestIndex] + 0.005 { bestIndex = i }
+        p.ballRadius = radiusCandidates[bestIndex]
+        p.accuracy = accs[bestIndex]
+        let top = accs[bestIndex]
+        let raw = accs.map { exp(20 * ($0 - top)) }
+        let sum = raw.reduce(0, +)
+        p.radiusCandidates = radiusCandidates
+        p.radiusWeights = raw.map { $0 / sum }
+        p.robust = top < 0.7
+        for f in recent where f.followed {
+            let s = score(f, radius: p.ballRadius); followedRight += s.right; followedTotal += s.total
+        }
+        p.followedShots = history.filter { $0.followed }.count
+        p.followedAccuracy = followedTotal > 0 ? Double(followedRight) / Double(followedTotal) : nil
+        // Angle limits: the flattest shots actually fired show how flat the game lets you aim.
         if history.count >= 20 {
             let flattest = history.map { min($0.aimAngle, 180 - $0.aimAngle) }.min() ?? current.minAngle
             p.minAngle = max(3, min(30, flattest - 0.5))

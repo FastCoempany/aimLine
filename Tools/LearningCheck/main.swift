@@ -67,5 +67,20 @@ let data = try! JSONEncoder().encode(brain)
 let back = try! JSONDecoder().decode(BrainState.self, from: data)
 check(back.history.count == 1 && back.rules.turns == 1, "learned state saves and loads (\(data.count) bytes)")
 
+// 4) Believability of ball sizes concentrates on the true one, and forgiving mode switches off when predictions are good.
+check((fitted.radiusWeights.max() ?? 0) > 0.5, "most belief goes to the true ball size")
+check(fitted.robust == false, "switches to precise shots once predictions are good")
+// 5) Self-check confidence: high when the physics is known, lower when it is not.
+let input = SolverInput(cols: 8, rows: 10,
+    blocks: blocks.map { SolverBlock(row: $0.0, col: $0.1, kind: Calibrator.kind($0.2), hp: $0.3, hpKnown: true) },
+    extraBalls: [], launchX: 4.0, ballRadius: trueRadius, ballCount: 60)
+if let r = Solver.solve(input) {
+    let known = ShotPlanner.confidence(input: input, result: r, params: fitted)
+    let unknown = ShotPlanner.confidence(input: input, result: r, params: PhysicsParams())
+    print("confidence with learned physics", known, "with nothing learned", unknown, "candidates", r.candidates)
+    check(known >= unknown, "confidence is not lower once the physics is learned")
+    check(r.candidates.count >= 2, "keeps several candidate shots for the self-check")
+}
+
 print(failures == 0 ? "ALL LEARNING CHECKS PASSED" : "\(failures) LEARNING CHECKS FAILED")
 exit(failures == 0 ? 0 : 1)

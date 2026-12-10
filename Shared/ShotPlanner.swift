@@ -14,6 +14,41 @@ public enum ShotPlanner {
         public var ballCountShown: Int
         public var landmark: AimLandmark.Landmark?
         public var quick: Bool = false
+        /// Share of the self-check tests in which the suggested shot stayed best (0...1).
+        public var confidence: Double = 0
+    }
+
+    /// Tries to break its own pick: re-runs the best few shots under every ball size it still finds believable,
+    /// with the ball a little left or right and the aim a little off. Returns the weighted share of those tests in
+    /// which the pick still does at least 95% as well as the best alternative.
+    public static func confidence(input: SolverInput, result: ShotResult, params: PhysicsParams) -> Double {
+        var hyps: [(Double, Double)]
+        if params.radiusWeights.count == params.radiusCandidates.count && !params.radiusWeights.isEmpty {
+            hyps = Array(zip(params.radiusCandidates, params.radiusWeights).sorted { $0.1 > $1.1 }.prefix(3))
+        } else {
+            hyps = [(0.13, 1), (0.165, 1), (0.21, 1)]   // nothing learned yet: wide doubt
+        }
+        let wsum = hyps.reduce(0) { $0 + $1.1 }
+        hyps = hyps.map { ($0.0, $0.1 / max(wsum, 1e-9)) }
+        let aimErr = max(result.tolerance, 0.25)
+        var base = input
+        base.ballCount = min(input.ballCount, 40)
+        var ok = 0.0, total = 0.0
+        for (r, w) in hyps {
+            for dl in [-0.06, 0.0, 0.06] {
+                var h = base
+                h.ballRadius = r
+                h.launchX = min(max(input.launchX + dl, 0.2), Double(input.cols) - 0.2)
+                let pick = min(Solver.outcome(h, angle: result.angle).score,
+                               Solver.outcome(h, angle: result.angle - aimErr).score,
+                               Solver.outcome(h, angle: result.angle + aimErr).score)
+                var bestOther = 0.0
+                for c in result.candidates.dropFirst() { bestOther = max(bestOther, Solver.outcome(h, angle: c).score) }
+                total += w / 3
+                if pick >= 0.95 * bestOther { ok += w / 3 }
+            }
+        }
+        return total > 0 ? ok / total : 0
     }
 
     public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true,
@@ -45,10 +80,13 @@ public enum ShotPlanner {
         input.minAngle = params.minAngle
         input.maxAngle = params.maxAngle
         if quick { input.angleStep = 1; input.ballCount = min(balls, 30) }
+        input.robust = params.robust
         let result = Solver.solve(input)
         let mark = result.flatMap { AimLandmark.describe(input, path: $0.path) }
-        return Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
-                    ballCountShown: balls, landmark: mark, quick: quick)
+        var plan = Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
+                        ballCountShown: balls, landmark: mark, quick: quick)
+        if let r = result, !quick { plan.confidence = confidence(input: input, result: r, params: params) }
+        return plan
     }
 }
 

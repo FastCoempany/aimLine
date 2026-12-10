@@ -102,10 +102,18 @@ struct BrainPanel: View {
                 Text("Special block looks found: \(brain.rules.unknownLooks.count)")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if brain.params.followedShots > 0 {
+                Text("You took its suggested shot \(brain.params.followedShots) times" + (brain.params.followedAccuracy.map { " · predictions held on \(Int(($0 * 100).rounded()))% of blocks" } ?? ""))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Text(brain.params.robust ? "Suggesting forgiving shots only until predictions pass 70%" : "Predictions are good enough for precise shots")
+                .font(.footnote).foregroundStyle(.secondary)
             if let f = brain.lastFPS {
                 Text(String(format: "Reading at %.0f frames/sec during your last shot", f)).font(.footnote).foregroundStyle(.secondary)
             }
             if !brain.lastNote.isEmpty { Text(brain.lastNote).font(.footnote).foregroundStyle(.secondary) }
+            Button("Start learning over", role: .destructive) { brain.reset() }
+                .font(.footnote)
         }
     }
 }

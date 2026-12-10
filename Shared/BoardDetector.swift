@@ -131,11 +131,13 @@ public enum BoardDetector {
         }
         while loose(best.1 + 1) { best.1 += 1 }
         while loose(best.0 - 1) { best.0 -= 1 }
-        let y1 = best.1 + 1
+        // Measure from the top edge: the game's top row is always empty, so the edge there is clean, while the
+        // bottom can be hidden by the red danger glow. The board is 10 rows (more only if clearly taller).
         let cell = cellGuess
-        let spanRows = Int((Double(y1 - best.0) / cell).rounded())
-        let rows = spanRows >= 9 ? min(spanRows, 14) : 10
-        let y0 = max(0, Int((Double(y1) - Double(rows) * cell).rounded()))
+        let spanRows = Int((Double(best.1 + 1 - best.0) / cell).rounded())
+        let rows = spanRows >= 12 ? min(spanRows, 14) : 10
+        let y0 = best.0
+        let y1 = min(h, Int((Double(y0) + Double(rows) * cell).rounded()))
 
         func frac(_ kind: UInt8, _ rx0: Int, _ ry0: Int, _ rx1: Int, _ ry1: Int) -> Double {
             let ax0 = max(rx0, 0), ay0 = max(ry0, 0), ax1 = min(rx1, w), ay1 = min(ry1, h)

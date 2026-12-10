@@ -36,6 +36,9 @@ final class Engine {
     private var currentPlan: ShotPlanner.Plan?
     private var lastGuideAngle: Double?
     private var lastGuideDraw = Date.distantPast
+    private var guideReadings: [Double] = []
+    private var onTarget = false
+    private var liveCache: [Int: ShotOutcome] = [:]   // keyed by angle in tenths of a degree
 
     private var lastSignature = ""
     private var stableCount = 0
@@ -130,25 +133,43 @@ final class Engine {
         solvedSignature = sig
         currentPlan = plan
         lastGuideAngle = nil
+        guideReadings = []
+        onTarget = false
+        liveCache = [:]
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
         let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
     }
 
-    /// While the player drags, compare the game's aim guide with the suggested shot and say which way to turn.
+    /// While the player drags, read the game's aim guide, smooth it, predict what that aim would do, and go green
+    /// when it does at least 95% as well as the best shot (staying green until it drops under 90%).
     private func liveAim(_ board: DetectedBoard) {
-        guard let plan = currentPlan, let launch = plan.board.launchX else { resendIfStale(); return }
+        guard let plan = currentPlan, let launch = plan.board.launchX, let best = plan.result else { resendIfStale(); return }
         let blockCells = Set(plan.board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
-        let a = GuideReader.angle(board: board, launchX: launch, blockCells: blockCells)
-        let changed: Bool
-        switch (a, lastGuideAngle) {
-        case (nil, nil): changed = false
-        case let (x?, y?): changed = abs(x - y) >= 0.1
-        default: changed = true
+        guard let raw = GuideReader.angle(board: board, launchX: launch, blockCells: blockCells) else {
+            if lastGuideAngle != nil {
+                lastGuideAngle = nil; guideReadings = []; onTarget = false
+                send(OverlayRenderer.shot(plan, learned: params), state: "live:none:\(Date().timeIntervalSince1970)")
+            } else { resendIfStale() }
+            return
         }
-        guard changed, Date().timeIntervalSince(lastGuideDraw) > 0.1 else { resendIfStale(); return }
-        lastGuideAngle = a; lastGuideDraw = Date()
-        send(OverlayRenderer.shot(plan, learned: params, liveAngle: a), state: "live:\(a ?? -1):\(Date().timeIntervalSince1970)")
+        // A jump of more than 3° means a new drag: start the smoothing over.
+        if let last = guideReadings.last, abs(last - raw) > 3 { guideReadings = [] }
+        guideReadings.append(raw)
+        if guideReadings.count > 6 { guideReadings.removeFirst(guideReadings.count - 6) }
+        let smooth = guideReadings.sorted()[guideReadings.count / 2]
+        let key = Int((smooth * 10).rounded())
+        let mine: ShotOutcome
+        if let c = liveCache[key] { mine = c } else {
+            mine = Solver.outcome(plan.input, angle: Double(key) / 10)
+            liveCache[key] = mine
+        }
+        let ratio = best.rawScore > 0 ? mine.score / best.rawScore : 0
+        onTarget = onTarget ? ratio >= 0.90 : ratio >= 0.95
+        if let prev = lastGuideAngle, abs(prev - smooth) < 0.1, Date().timeIntervalSince(lastGuideDraw) < 1 { return }
+        lastGuideAngle = smooth; lastGuideDraw = Date()
+        let live = OverlayRenderer.Live(angle: smooth, onTarget: onTarget, ratio: ratio, damage: mine.damage, kills: mine.kills)
+        send(OverlayRenderer.shot(plan, learned: params, live: live), state: "live:\(key):\(onTarget):\(Date().timeIntervalSince1970)")
     }
 
     private func send(_ image: UIImage, state: String) {
