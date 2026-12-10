@@ -56,7 +56,7 @@ public struct ShotResult {
     public var path: [Vec2]                // path of the first ball, launch point first
 }
 
-private struct Edge {
+struct Edge {
     let block: Int
     let ax: Double, ay: Double, ex: Double, ey: Double, nx: Double, ny: Double
 }
