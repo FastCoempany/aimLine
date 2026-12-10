@@ -185,7 +185,9 @@ public enum Solver {
                     out.damage += 1
                     if hp[e.block] == 0 {
                         out.kills += 1
-                        let rowWeight = 1 + 2 * Double(input.blocks[e.block].row) / H
+                        // Blocks one or two rows from the bottom end the game next turn: clearing them comes first.
+                        let row = Double(input.blocks[e.block].row)
+                        let rowWeight = row >= H - 3 ? 25 : 1 + 2 * row / H
                         let earliness = 1 - Double(ball) / Double(max(balls, 1))
                         out.killScore += 1000 * rowWeight + 200 * earliness
                     }

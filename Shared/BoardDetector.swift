@@ -74,6 +74,12 @@ public enum BoardDetector {
         return other
     }
 
+    /// The red warning triangles (and red glow) the game puts on the bottom row when blocks get close.
+    @inline(__always) static func warningRed(_ img: PixelImage, _ i: Int) -> Bool {
+        let b = Int(img.data[i * 4]), g = Int(img.data[i * 4 + 1]), r = Int(img.data[i * 4 + 2])
+        return r > 140 && g < 110 && b < 110 && r > g + 70
+    }
+
     public static func detect(_ img: PixelImage, columns: Int = 8) -> DetectedBoard? {
         let w = img.width, h = img.height
         var kinds = [UInt8](repeating: 0, count: w * h)
@@ -114,7 +120,17 @@ public enum BoardDetector {
                 g.1 = r.1; g.2 += r.1 - r.0 + 1; groups[groups.count - 1] = g
             } else { groups.append((r.0, r.1, r.1 - r.0 + 1)) }
         }
-        let best = groups.max { $0.2 < $1.2 }!
+        var best = groups.max { $0.2 < $1.2 }!
+        // Stretch to the board's real edges: the warning row at the bottom (red triangles) and a row packed with
+        // blocks at the top still show some board colour between the shapes.
+        func loose(_ y: Int) -> Bool {
+            guard y >= 0 && y < h else { return false }
+            var c = 0
+            for x in x0..<x1 where kinds[y * w + x] == board { c += 1 }
+            return Double(c) / Double(x1 - x0) > 0.06
+        }
+        while loose(best.1 + 1) { best.1 += 1 }
+        while loose(best.0 - 1) { best.0 -= 1 }
         let y1 = best.1 + 1
         let cell = cellGuess
         let spanRows = Int((Double(y1 - best.0) / cell).rounded())
@@ -179,7 +195,7 @@ public enum BoardDetector {
                 for x in x0..<x1 {
                     let i = y * w + x
                     let k0 = kinds[i]
-                    guard !seen[i], k0 == block || k0 == ring else { continue }
+                    guard !seen[i], k0 == block || k0 == ring, !Self.warningRed(img, i) else { continue }
                     seen[i] = true
                     var stack = [i], count = 0, sx = 0, minX = x, maxX = x, minY = y, maxY = y
                     var satSum = 0, lowX = 0, lowN = 0
@@ -195,7 +211,7 @@ public enum BoardDetector {
                             guard nx >= x0, nx < x1, ny >= max(bandTop, 0), ny < min(y1, h) else { continue }
                             let n = ny * w + nx
                             let kn = kinds[n]
-                            if !seen[n] && (kn == block || kn == ring) { seen[n] = true; stack.append(n) }
+                            if !seen[n] && (kn == block || kn == ring) && !Self.warningRed(img, n) { seen[n] = true; stack.append(n) }
                         }
                     }
                     let fill = Double(count) / Double((maxX - minX + 1) * (maxY - minY + 1))
@@ -216,7 +232,7 @@ public enum BoardDetector {
         if launch == nil {
             var hist = [Double](repeating: 0, count: x1 - x0)
             for y in max(bandTop, 0)..<min(y1, h) {
-                for x in x0..<x1 { let k = kinds[y * w + x]; if k == block || k == ring { hist[x - x0] += 1 } }
+                for x in x0..<x1 { let k = kinds[y * w + x]; if (k == block || k == ring) && !Self.warningRed(img, y * w + x) { hist[x - x0] += 1 } }
             }
             let win = max(Int(cell * 0.3), 1)
             var bestX = 0, bestSum = 0.0, run = 0.0
