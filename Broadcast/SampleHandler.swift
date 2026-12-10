@@ -64,8 +64,8 @@ final class Engine {
 
     func offer(_ pb: CVPixelBuffer) {
         lock.lock()
-        // About 12 frames a second while a shot is being recorded, 4 a second otherwise.
-        let gap = fastMode ? 0.08 : 0.25
+        // Every frame iOS delivers while a shot is being recorded (frames that arrive while busy are skipped), 4 a second otherwise.
+        let gap = fastMode ? 0.0 : 0.25
         if busy || Date().timeIntervalSince(lastStart) < gap { lock.unlock(); return }
         busy = true; lastStart = Date()
         lock.unlock()

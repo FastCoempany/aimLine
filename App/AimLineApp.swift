@@ -105,6 +105,9 @@ struct BrainPanel: View {
                 Text("Special block looks found: \(brain.rules.unknownLooks.count)")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if let f = brain.lastFPS {
+                Text(String(format: "Reading at %.0f frames/sec during your last shot", f)).font(.footnote).foregroundStyle(.secondary)
+            }
             if !brain.lastNote.isEmpty { Text(brain.lastNote).font(.footnote).foregroundStyle(.secondary) }
         }
     }

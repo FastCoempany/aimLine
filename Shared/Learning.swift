@@ -36,6 +36,7 @@ public struct TurnFacts: Codable {
     public var rings: [[Int]]              // [r, c] of +ball rings before the shot
     public var newCells: [RecordedCell]    // cells in the rows that dropped in
     public var ballColours: [String: Int]  // pink / yellow / other ball counts seen in flight (largest single frame)
+    public var framesPerSecond: Double?    // how fast the screen reader actually read during this shot
 }
 
 public enum TurnAnalysis {
@@ -113,10 +114,14 @@ public enum TurnAnalysis {
             for (k, v) in counts where v > colours[k, default: 0] { colours[k] = v }
         }
 
+        var fps: Double? = nil
+        if let first = turn.frames.first, let last = turn.frames.last, last.t > first.t, turn.frames.count > 5 {
+            fps = (Double(turn.frames.count - 1) / (last.t - first.t) * 10).rounded() / 10
+        }
         return TurnFacts(time: before.time, rows: before.rows, cols: before.cols, launchX: launchX, aimAngle: aim,
                          ballsBefore: before.ballCount, ballsAfter: after.ballCount, rowsDropped: bestK,
                          blocks: blocks, unreadBlocks: unread, rings: rings,
-                         newCells: after.cells.filter { $0.r < bestK }, ballColours: colours)
+                         newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps)
     }
 }
 

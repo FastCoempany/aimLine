@@ -23,7 +23,7 @@ for i in 0..<40 {
     let hits = Solver.hits(input, angle: angle, balls: balls)
     let outcomes = blocks.enumerated().map { BlockOutcome(r: $1.0, c: $1.1, kind: $1.2, hpBefore: $1.3, damage: hits[$0]) }
     history.append(TurnFacts(time: Double(i), rows: 10, cols: 8, launchX: launch, aimAngle: angle, ballsBefore: balls, ballsAfter: balls + 1,
-                             rowsDropped: 1, blocks: outcomes, unreadBlocks: [], rings: [], newCells: [], ballColours: ["yellow": balls]))
+                             rowsDropped: 1, blocks: outcomes, unreadBlocks: [], rings: [], newCells: [], ballColours: ["yellow": balls], framesPerSecond: nil))
 }
 let fitted = Calibrator.fit(history, current: PhysicsParams())
 print("fitted radius", fitted.ballRadius, "accuracy", fitted.accuracy ?? -1, "minAngle", fitted.minAngle)
@@ -57,6 +57,7 @@ if let f = TurnAnalysis.analyse(turn) {
     check(stats.ballJumps == [185], "records the +185 ball jump")
     check(stats.unknownLooks.count == 1, "keeps the look of a new special block")
     check(stats.ballColours["pink"] == 1, "counts ball colours")
+    check(abs((f.framesPerSecond ?? 0) - 12.5) < 0.2, "measures the reading speed (12.5 frames/sec in this made-up shot)")
 } else { check(false, "turn analysis returned nothing") }
 
 // 3) Brain state survives saving and loading.
