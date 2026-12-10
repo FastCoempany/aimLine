@@ -91,8 +91,10 @@ public enum BoardDetector {
         let x1 = xl + 1
         guard Double(x1 - x0) > 0.6 * Double(w) else { return nil }
 
-        // Longest run of rows that are mostly board background.
-        var bestStart = 0, bestEnd = -1, runStart = -1
+        // Rows that are mostly board background, grouped into runs. A row packed with blocks breaks a run, so runs
+        // separated by up to 3 rows of blocks are joined; the biggest group is the board.
+        var runs: [(Int, Int)] = []
+        var runStart = -1
         for y in 0...h {
             var isBoard = false
             if y < h {
@@ -101,17 +103,22 @@ public enum BoardDetector {
                 isBoard = Double(c) / Double(x1 - x0) > 0.25
             }
             if isBoard { if runStart < 0 { runStart = y } }
-            else if runStart >= 0 {
-                if y - 1 - runStart > bestEnd - bestStart { bestStart = runStart; bestEnd = y - 1 }
-                runStart = -1
-            }
+            else if runStart >= 0 { runs.append((runStart, y - 1)); runStart = -1 }
         }
-        guard bestEnd > bestStart else { return nil }
-        let y1 = bestEnd + 1
-        let cell = Double(x1 - x0) / Double(columns)
-        // A row packed with blocks breaks the run of board-coloured rows, so fall back to the game's 10 rows.
-        let runRows = Int((Double(y1 - bestStart) / cell).rounded())
-        let rows = runRows >= 9 ? min(runRows, 14) : 10
+        let cellGuess = Double(x1 - x0) / Double(columns)
+        runs = runs.filter { Double($0.1 - $0.0 + 1) >= cellGuess * 0.4 }
+        guard !runs.isEmpty else { return nil }
+        var groups: [(Int, Int, Int)] = []   // start, end, board rows inside
+        for r in runs {
+            if var g = groups.last, Double(r.0 - g.1) <= cellGuess * 3.2 {
+                g.1 = r.1; g.2 += r.1 - r.0 + 1; groups[groups.count - 1] = g
+            } else { groups.append((r.0, r.1, r.1 - r.0 + 1)) }
+        }
+        let best = groups.max { $0.2 < $1.2 }!
+        let y1 = best.1 + 1
+        let cell = cellGuess
+        let spanRows = Int((Double(y1 - best.0) / cell).rounded())
+        let rows = spanRows >= 9 ? min(spanRows, 14) : 10
         let y0 = max(0, Int((Double(y1) - Double(rows) * cell).rounded()))
 
         func frac(_ kind: UInt8, _ rx0: Int, _ ry0: Int, _ rx1: Int, _ ry1: Int) -> Double {
@@ -161,19 +168,53 @@ public enum BoardDetector {
             }
         }
 
-        // The resting ball on the floor marks the launch point: the densest column of solid pixels in the floor band.
-        let bandTop = Int(Double(y1) - cell * 0.45)
-        var hist = [Double](repeating: 0, count: x1 - x0)
-        for y in max(bandTop, 0)..<min(y1, h) {
-            for x in x0..<x1 { let k = kinds[y * w + x]; if k == block || k == ring { hist[x - x0] += 1 } }
+        // The resting ball on the floor marks the launch point: the compact, ball-sized blob in the floor band.
+        let bandTop = Int(Double(y1) - cell * 0.5)
+        let ballArea = Double.pi * pow(0.165 * cell, 2)
+        var launch: Double? = nil
+        do {
+            var seen = [Bool](repeating: false, count: w * h)
+            var bestScore = 0.0
+            for y in max(bandTop, 0)..<min(y1, h) {
+                for x in x0..<x1 {
+                    let i = y * w + x
+                    let k0 = kinds[i]
+                    guard !seen[i], k0 == block || k0 == ring else { continue }
+                    seen[i] = true
+                    var stack = [i], count = 0, sx = 0, minX = x, maxX = x, minY = y, maxY = y
+                    while let j = stack.popLast() {
+                        let px = j % w, py = j / w
+                        count += 1; sx += px
+                        minX = min(minX, px); maxX = max(maxX, px); minY = min(minY, py); maxY = max(maxY, py)
+                        for (nx, ny) in [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)] {
+                            guard nx >= x0, nx < x1, ny >= max(bandTop, 0), ny < min(y1, h) else { continue }
+                            let n = ny * w + nx
+                            let kn = kinds[n]
+                            if !seen[n] && (kn == block || kn == ring) { seen[n] = true; stack.append(n) }
+                        }
+                    }
+                    let fill = Double(count) / Double((maxX - minX + 1) * (maxY - minY + 1))
+                    let size = Double(count) / ballArea
+                    guard size > 0.35, size < 3, fill > 0.4 else { continue }
+                    // closest to one ball in size and most round wins
+                    let score = fill / (1 + abs(1 - size))
+                    if score > bestScore { bestScore = score; launch = (Double(sx) / Double(count) - Double(x0)) / cell }
+                }
+            }
         }
-        let win = max(Int(cell * 0.3), 1)
-        var bestX = 0, bestSum = 0.0, run = 0.0
-        for i in 0..<hist.count {
-            run += hist[i]; if i >= win { run -= hist[i - win] }
-            if run > bestSum { bestSum = run; bestX = i - win / 2 }
+        if launch == nil {
+            var hist = [Double](repeating: 0, count: x1 - x0)
+            for y in max(bandTop, 0)..<min(y1, h) {
+                for x in x0..<x1 { let k = kinds[y * w + x]; if k == block || k == ring { hist[x - x0] += 1 } }
+            }
+            let win = max(Int(cell * 0.3), 1)
+            var bestX = 0, bestSum = 0.0, run = 0.0
+            for i in 0..<hist.count {
+                run += hist[i]; if i >= win { run -= hist[i - win] }
+                if run > bestSum { bestSum = run; bestX = i - win / 2 }
+            }
+            if bestSum >= 3 { launch = Double(max(bestX, 0)) / cell }
         }
-        let launch: Double? = bestSum >= 3 ? Double(max(bestX, 0)) / cell : nil
 
         // Solid pixels in empty cells above the floor: balls in the air or the game's own aim guide.
         let occupied = Set(cells.map { $0.row * 100 + $0.col })
