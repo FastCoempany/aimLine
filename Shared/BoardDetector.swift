@@ -182,9 +182,14 @@ public enum BoardDetector {
                     guard !seen[i], k0 == block || k0 == ring else { continue }
                     seen[i] = true
                     var stack = [i], count = 0, sx = 0, minX = x, maxX = x, minY = y, maxY = y
+                    var satSum = 0, lowX = 0, lowN = 0
+                    let lowLine = Int(Double(y1) - cell * 0.2)
                     while let j = stack.popLast() {
                         let px = j % w, py = j / w
                         count += 1; sx += px
+                        let bb = Int(img.data[j * 4]), gg = Int(img.data[j * 4 + 1]), rr = Int(img.data[j * 4 + 2])
+                        satSum += max(rr, gg, bb) - min(rr, gg, bb)
+                        if py >= lowLine { lowX += px; lowN += 1 }
                         minX = min(minX, px); maxX = max(maxX, px); minY = min(minY, py); maxY = max(maxY, py)
                         for (nx, ny) in [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)] {
                             guard nx >= x0, nx < x1, ny >= max(bandTop, 0), ny < min(y1, h) else { continue }
@@ -195,10 +200,16 @@ public enum BoardDetector {
                     }
                     let fill = Double(count) / Double((maxX - minX + 1) * (maxY - minY + 1))
                     let size = Double(count) / ballArea
-                    guard size > 0.35, size < 3, fill > 0.4 else { continue }
+                    // Balls are strongly coloured; the grey "x60" label is not.
+                    guard size > 0.35, size < 3, fill > 0.4, satSum / max(count, 1) > 60 else { continue }
                     // closest to one ball in size and most round wins
                     let score = fill / (1 + abs(1 - size))
-                    if score > bestScore { bestScore = score; launch = (Double(sx) / Double(count) - Double(x0)) / cell }
+                    if score > bestScore {
+                        bestScore = score
+                        // the bottom of the ball rests on the floor, clear of the glow trail above it
+                        let cx = lowN >= 3 ? Double(lowX) / Double(lowN) : Double(sx) / Double(count)
+                        launch = (cx - Double(x0)) / cell
+                    }
                 }
             }
         }
