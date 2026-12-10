@@ -123,8 +123,8 @@ final class Engine {
         guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
         solvedSignature = sig
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
-        let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
-        recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: blockCells)
+        let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+        recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
     }
 
     private func send(_ image: UIImage, state: String) {
