@@ -8,6 +8,7 @@ final class FrameSender {
     private var connection: NWConnection?
     private var ready = false
     private var pending: Data?
+    private var logQueue: [Data] = []   // turn logs wait here until the app is listening
 
     func start() { queue.async { self.connect() } }
 
@@ -26,7 +27,8 @@ final class FrameSender {
             switch state {
             case .ready:
                 self.ready = true
-                if let p = self.pending { self.pending = nil; self.write(p) }
+                if let p = self.pending { self.pending = nil; self.write(p, type: 1) }
+                self.flushLogs()
             case .failed, .cancelled:
                 self.ready = false
                 if self.connection === c {
@@ -44,14 +46,30 @@ final class FrameSender {
 
     func send(_ jpeg: Data) {
         queue.async {
-            if self.ready { self.write(jpeg) } else { self.pending = jpeg; if self.connection == nil { self.connect() } }
+            if self.ready { self.write(jpeg, type: 1) } else { self.pending = jpeg; if self.connection == nil { self.connect() } }
         }
     }
 
-    private func write(_ jpeg: Data) {
-        var len = UInt32(jpeg.count).bigEndian
+    func sendLog(_ line: Data) {
+        queue.async {
+            self.logQueue.append(line)
+            if self.logQueue.count > 300 { self.logQueue.removeFirst(self.logQueue.count - 300) }
+            if self.ready { self.flushLogs() } else if self.connection == nil { self.connect() }
+        }
+    }
+
+    private func flushLogs() {
+        guard ready, !logQueue.isEmpty else { return }
+        let items = logQueue; logQueue.removeAll()
+        for item in items { write(item, type: 2) }
+    }
+
+    /// Packet: 4-byte big-endian length of (type + payload), 1-byte type (1 = picture, 2 = turn log), payload.
+    private func write(_ payload: Data, type: UInt8) {
+        var len = UInt32(payload.count + 1).bigEndian
         var packet = Data(bytes: &len, count: 4)
-        packet.append(jpeg)
+        packet.append(type)
+        packet.append(payload)
         connection?.send(content: packet, completion: .contentProcessed { _ in })
     }
 }

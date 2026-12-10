@@ -24,6 +24,8 @@ public enum CellKind: Equatable {
     case square
     case triangle(rightAngleAt: Corner)
     case extraBall
+    /// Solid, but not a plain square, triangle or +ball ring (a special block). Treated as a square by the solver.
+    case unknown
 }
 
 public struct SolverBlock {
@@ -71,7 +73,7 @@ public enum Solver {
         ]
         let order: [Corner] = [.topLeft, .topRight, .bottomRight, .bottomLeft]
         switch b.kind {
-        case .square: return order.map { corners[$0]! }
+        case .square, .unknown: return order.map { corners[$0]! }
         case .triangle(let right): return order.filter { $0 != right.opposite }.map { corners[$0]! }
         case .extraBall: return []
         }

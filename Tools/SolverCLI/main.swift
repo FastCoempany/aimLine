@@ -26,6 +26,19 @@ guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: sc
 print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
 print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
+let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+let tracked = BallTracker.find(board: board, image: small, blockCells: blockCells)
+print("ball blobs:", tracked.count, "balls:", tracked.reduce(0) { $0 + $1.n })
+let snap = TurnRecorder.snapshot(plan: plan, image: small)
+let rec = TurnRecorder()
+var emitted: RecordedTurn?
+rec.onTurn = { emitted = $0 }
+rec.boardAtRest(snap, blockCells: blockCells)
+rec.activeFrame(board: board, image: small)
+rec.boardAtRest(snap, blockCells: blockCells)
+if let e = emitted, let json = try? JSONEncoder().encode(e) {
+    print("turn log bytes:", json.count, "frames:", e.frames.count, "cells:", e.before.cells.count, "unknown cells:", e.before.cells.filter { $0.kind == "unknown" }.count)
+} else { print("FAIL: recorder emitted nothing"); exit(5) }
 print(String(format: "BEST angle=%.1f dmg=%d kills=%d pickups=%d time=%.2fs", r.angle, r.damage, r.kills, r.pickups, Date().timeIntervalSince(t0)))
 
 // Draw the path on the screenshot.

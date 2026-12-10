@@ -7,6 +7,7 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
     let displayLayer = AVSampleBufferDisplayLayer()
     private var pip: AVPictureInPictureController?
     private let receiver = FrameReceiver()
+    let logs = LogStore()
     private var lastImage: UIImage?
     private var keepAlive: Timer?
 
@@ -38,6 +39,7 @@ final class PiPController: NSObject, ObservableObject, AVPictureInPictureControl
                 self?.enqueue(img)
             }
         }
+        receiver.onLog = { [weak self] line in self?.logs.append(line) }
         receiver.start()
         enqueue(Self.placeholder())
         keepAlive = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in

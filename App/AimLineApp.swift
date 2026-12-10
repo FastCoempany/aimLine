@@ -37,6 +37,8 @@ struct ContentView: View {
 
                 step(3, "Open the game", "Drag the floating window below the board, over the Wave and Extra buttons, so it does not hide any blocks. The line updates each time the balls land.")
 
+                RecorderPanel(logs: pip.logs)
+
                 if let t = pip.lastUpdate {
                     Text("Last update from the screen reader: \(t.formatted(date: .omitted, time: .standard))")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -80,4 +82,22 @@ struct BroadcastButton: UIViewRepresentable {
         return v
     }
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+}
+
+
+struct RecorderPanel: View {
+    @ObservedObject var logs: LogStore
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Recorder").font(.headline)
+            Text("\(logs.turnsToday) turns recorded today · \(ByteCountFormatter.string(fromByteCount: logs.totalBytes, countStyle: .file)) in total")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Text("Every shot is saved while the broadcast runs. The files are in the Files app under On My iPhone → AimLine.")
+                .font(.footnote).foregroundStyle(.secondary)
+            if !logs.allFiles.isEmpty {
+                ShareLink(items: logs.allFiles) { Label("Send recordings", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(.bordered)
+            }
+        }
+    }
 }

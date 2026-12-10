@@ -7,6 +7,7 @@ final class FrameReceiver {
     private let queue = DispatchQueue(label: "aimline.receiver")
     private var listener: NWListener?
     var onImage: ((UIImage) -> Void)?
+    var onLog: ((Data) -> Void)?
 
     func start() {
         guard listener == nil else { return }
@@ -38,10 +39,13 @@ final class FrameReceiver {
         c.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] data, _, done, error in
             guard let self = self, let data = data, data.count == 4, error == nil else { c.cancel(); return }
             let len = data.withUnsafeBytes { Int(UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self))) }
-            guard len > 0 && len < 8_000_000 else { c.cancel(); return }
+            guard len > 1 && len < 32_000_000 else { c.cancel(); return }
             c.receive(minimumIncompleteLength: len, maximumLength: len) { body, _, _, err in
                 guard let body = body, body.count == len, err == nil else { c.cancel(); return }
-                if let img = UIImage(data: body) { self.onImage?(img) }
+                let type = body.first ?? 0
+                let payload = body.dropFirst()
+                if type == 1, let img = UIImage(data: Data(payload)) { self.onImage?(img) }
+                if type == 2 { self.onLog?(Data(payload)) }
                 if !done { self.readHeader(c) }
             }
         }

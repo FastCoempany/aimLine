@@ -60,7 +60,8 @@ def detect(img,cols=8):
             cx0=int(x0+c*cell); cy0=int(y0+r*cell); ye=min(cy0+csz,band_top)
             if ye>cy0: fly+=int(((k[cy0:ye,cx0:cx0+csz]==5)|(k[cy0:ye,cx0:cx0+csz]==3)).sum())
     return dict(x0=x0,y0=y0,x1=x1,y1=y1,cell=cell,rows=rows,launch=launch,fly_cells=fly/(cell*cell)),cells
-for f in sys.argv[1:]:
+if __name__=='__main__':
+  for f in sys.argv[1:]:
     im=np.array(Image.open(f).convert('RGB').resize((300,int(300*2576/1184)))).astype(int)
     d,cells=detect(im); print('==',f.split('/')[-1],{k:(round(float(v),2) if v is not None else None) for k,v in d.items()})
     for rc in sorted(cells): print('  ',rc,cells[rc])

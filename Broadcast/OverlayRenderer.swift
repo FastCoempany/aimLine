@@ -56,7 +56,7 @@ enum OverlayRenderer {
                 let tl = CGPoint(x: x0, y: y0), tr = CGPoint(x: x0 + s, y: y0)
                 let br = CGPoint(x: x0 + s, y: y0 + s), bl = CGPoint(x: x0, y: y0 + s)
                 switch b.kind {
-                case .square: pts = [tl, tr, br, bl]
+                case .square, .unknown: pts = [tl, tr, br, bl]
                 case .triangle(let c):
                     switch c {
                     case .topLeft: pts = [tl, tr, bl]

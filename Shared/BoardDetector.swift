@@ -45,6 +45,9 @@ public struct DetectedBoard {
     /// Ball pixels above the floor band. A high count means a shot is in the air.
     public var flyingBallPixels: Int
     public var imageWidth: Int
+    /// Pixel classes of the analysed image, kept so the ball tracker can reuse them.
+    public var kinds: [UInt8] = []
+    public var imageHeight: Int = 0
 
     public var signature: String {
         let c = cells.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
@@ -152,6 +155,8 @@ public enum BoardDetector {
                     cells.append(DetectedCell(row: r, col: c, kind: .triangle(rightAngleAt: empty[0].opposite)))
                 } else if full.count >= 3 {
                     cells.append(DetectedCell(row: r, col: c, kind: .square))
+                } else if total > 0.45 {
+                    cells.append(DetectedCell(row: r, col: c, kind: .unknown))
                 }
             }
         }
@@ -183,6 +188,7 @@ public enum BoardDetector {
         }
 
         return DetectedBoard(originX: Double(x0), originY: Double(y0), cellSize: cell, cols: columns, rows: rows,
-                             cells: cells, launchX: launch, flyingBallPixels: flying, imageWidth: w)
+                             cells: cells, launchX: launch, flyingBallPixels: flying, imageWidth: w,
+                             kinds: kinds, imageHeight: h)
     }
 }

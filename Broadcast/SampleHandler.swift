@@ -24,10 +24,13 @@ class SampleHandler: RPBroadcastSampleHandler {
 final class Engine {
     private let queue = DispatchQueue(label: "aimline.engine", qos: .userInitiated)
     private let sender = FrameSender()
+    private let recorder = TurnRecorder()
+    private let encoder: JSONEncoder = { let e = JSONEncoder(); e.outputFormatting = [.sortedKeys]; return e }()
     private let ciContext = CIContext(options: [.cacheIntermediates: false, .useSoftwareRenderer: false])
     private let lock = NSLock()
     private var busy = false
     private var lastStart = Date.distantPast
+    private var fastMode = false   // set while a shot is being recorded; read under `lock`
 
     private var lastSignature = ""
     private var stableCount = 0
@@ -39,6 +42,11 @@ final class Engine {
     static let detectWidth = 300
 
     func start() {
+        recorder.onTurn = { [weak self] turn in
+            guard let self = self, var data = try? self.encoder.encode(turn) else { return }
+            data.append(0x0A)
+            self.sender.sendLog(data)
+        }
         sender.start()
         send(OverlayRenderer.message("AimLine is watching", "Open the game and drag this window below the board, over the buttons."), state: "start")
     }
@@ -47,16 +55,20 @@ final class Engine {
 
     func offer(_ pb: CVPixelBuffer) {
         lock.lock()
-        if busy || Date().timeIntervalSince(lastStart) < 0.25 { lock.unlock(); return }
+        // About 12 frames a second while a shot is being recorded, 4 a second otherwise.
+        let gap = fastMode ? 0.08 : 0.25
+        if busy || Date().timeIntervalSince(lastStart) < gap { lock.unlock(); return }
         busy = true; lastStart = Date()
         lock.unlock()
         queue.async {
             autoreleasepool { self.process(pb) }
-            self.lock.lock(); self.busy = false; self.lock.unlock()
+            let recording = self.recorder.isRecordingShot
+            self.lock.lock(); self.busy = false; self.fastMode = recording; self.lock.unlock()
         }
     }
 
     private func process(_ pb: CVPixelBuffer) {
+        recorder.tick()
         let ci = CIImage(cvPixelBuffer: pb)
         let k = CGFloat(Engine.detectWidth) / ci.extent.width
         let scaled = ci.transformed(by: CGAffineTransform(scaleX: k, y: k))
@@ -72,10 +84,13 @@ final class Engine {
         // Balls in the air or the game's aim guide on screen: keep showing the last shot and wait.
         let flyingThreshold = Int(board.cellSize * board.cellSize * 0.6)
         if board.flyingBallPixels > flyingThreshold {
+            if !recorder.isRecordingShot { solvedSignature = "" }   // re-read the board when the shot ends
+            recorder.activeFrame(board: board, image: small)
             stableCount = 0
             resendIfStale()
             return
         }
+        if recorder.isRecordingShot { recorder.activeFrame(board: board, image: small, canStart: false) }
         guard board.launchX != nil else {
             send(OverlayRenderer.message("Waiting for the balls", "Can't see the resting ball on the floor yet."), state: "nolaunch")
             return
@@ -91,7 +106,9 @@ final class Engine {
         let scale = Double(full.width) / Double(Engine.detectWidth)
         guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale) else { return }
         solvedSignature = sig
-        send(OverlayRenderer.shot(plan), state: "shot:" + sig)
+        send(OverlayRenderer.shot(plan), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
+        let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+        recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: blockCells)
     }
 
     private func send(_ image: UIImage, state: String) {
