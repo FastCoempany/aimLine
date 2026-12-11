@@ -10,6 +10,12 @@ public final class ShotTracker {
     private var previousBlobs: [BallBlob] = []
     private var motionFrames = 0             // consecutive frames with balls moving
     private var lastMotion = Date.distantPast
+    /// Bonus-ball rain: when the game drops 3 new rows it rains the extra (pink) balls down from the top.
+    /// That motion is not a shot. It lasts until nothing has moved for 0.6 s.
+    private var raining = false
+    private var lastAnyMotion = Date.distantPast
+    /// True while bonus balls are raining down (for checks and the overlay).
+    public var isRaining: Bool { raining }
     /// Balls seen moving in the latest frame (estimated count).
     public private(set) var movingBalls = 0
     /// True while motion has been seen in the last frames: read every frame so the shot's start isn't missed.
@@ -37,7 +43,19 @@ public final class ShotTracker {
         }
         previousBlobs = blobs
         movingBalls = moving.reduce(0) { $0 + $1.n }
+        let wasMoving = motionFrames > 0
         motionFrames = moving.count >= 3 ? motionFrames + 1 : 0
+        if moving.count >= 3 { lastAnyMotion = now }
+        if raining {
+            if now.timeIntervalSince(lastAnyMotion) < 0.6 { return .starting }
+            raining = false
+        }
+        // A real shot streams out of the launcher, so when motion first appears some moving balls are near the
+        // floor. Balls first seen moving only up high are the bonus balls raining in with new rows.
+        if !recording && !wasMoving && moving.count >= 3 {
+            let lowest = moving.map { $0.y }.max() ?? 0
+            if lowest < Double(board.rows) - 4 { raining = true; return .starting }
+        }
         if motionFrames >= 3 || (recording && moving.count >= 3) {
             lastMotion = now
             return .inAir

@@ -42,42 +42,48 @@ for path in args.dropFirst(2) {
     var frames = 0, processed = 0, boards = 0
     var specialsSeen: [String: Int] = [:]
 
-    while let sb = out.copyNextSampleBuffer() {
+    var rainEpisodes = 0, wasRaining = false
+    while true {
+      let more: Bool = autoreleasepool {
+        guard let sb = out.copyNextSampleBuffer() else { return false }
         frames += 1
         videoT = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb))
         // Like the phone: every frame while a shot is being recorded, 4 a second otherwise.
-        if !recorder.isRecordingShot && !tracker.seesMotion && videoT - lastProcessed < 0.25 { continue }
+        if !recorder.isRecordingShot && !tracker.seesMotion && videoT - lastProcessed < 0.25 { return true }
         lastProcessed = videoT
-        guard let pb = CMSampleBufferGetImageBuffer(sb) else { continue }
+        guard let pb = CMSampleBufferGetImageBuffer(sb) else { return true }
         let img = CIImage(cvPixelBuffer: pb)
         let k = CGFloat(detectWidth) / img.extent.width
         let scaled = img.transformed(by: CGAffineTransform(scaleX: k, y: k))
         guard let cg = ci.createCGImage(scaled, from: scaled.extent),
-              let small = PixelImage(cgImage: cg, targetWidth: detectWidth) else { continue }
+              let small = PixelImage(cgImage: cg, targetWidth: detectWidth) else { return true }
         processed += 1
         recorder.tick()
-        guard let board = BoardDetector.detect(small) else { stableCount = 0; continue }
-        switch tracker.update(board: board, image: small, recording: recorder.isRecordingShot, now: Date(timeIntervalSince1970: videoT)) {
+        guard let board = BoardDetector.detect(small) else { stableCount = 0; return true }
+        let state = tracker.update(board: board, image: small, recording: recorder.isRecordingShot, now: Date(timeIntervalSince1970: videoT))
+        if tracker.isRaining && !wasRaining { rainEpisodes += 1; print(String(format: "  %6.2fs bonus balls raining in (not a shot)", videoT)) }
+        wasRaining = tracker.isRaining
+        switch state {
         case .inAir:
             if tracker.movingBalls >= 5 { solvedSignature = "" }
             recorder.activeFrame(board: board, image: small)
             stableCount = 0
-            continue
+            return true
         case .settling:
             recorder.activeFrame(board: board, image: small, canStart: false)
             stableCount = 0
-            continue
+            return true
         case .starting:
             stableCount = 0
-            continue
+            return true
         case .still:
             break
         }
-        guard board.launchX != nil else { continue }
+        guard board.launchX != nil else { return true }
         let sig = board.signature
         if sig == lastSignature { stableCount += 1 } else { stableCount = 0; lastSignature = sig }
-        if sig == solvedSignature || stableCount < 1 { continue }
-        guard let plan = ShotPlanner.plan(fullImage: cg, board: board, detectScale: 1, readNumbers: false, quick: true) else { continue }
+        if sig == solvedSignature || stableCount < 1 { return true }
+        guard let plan = ShotPlanner.plan(fullImage: cg, board: board, detectScale: 1, readNumbers: false, quick: true) else { return true }
         solvedSignature = sig
         boards += 1
         let specials = board.cells.compactMap { c -> String? in
@@ -91,7 +97,12 @@ for path in args.dropFirst(2) {
                      specials.isEmpty ? "none" : specials.joined(separator: " ")))
         let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small, time: Date(timeIntervalSince1970: videoT)), blockCells: blockCells)
+        return true
+      }
+      if !more { break }
     }
+    if reader.status == .failed { print("  FAIL: video reading stopped: \(reader.error.map { "\($0)" } ?? "unknown")"); failures += 1 }
+    print("  bonus-ball rain seen \(rainEpisodes) time(s)")
     func describe(_ t: RecordedTurn) -> String {
         let start = t.before.time
         let dur = t.frames.last?.t ?? 0
