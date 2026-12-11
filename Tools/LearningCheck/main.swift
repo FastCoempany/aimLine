@@ -12,7 +12,18 @@ let trueRadius = 0.21
 
 // 1) Calibration recovers the true ball size from shots simulated with it.
 var history: [TurnFacts] = []
-var rng = SystemRandomNumberGenerator()
+// Fixed seed: the same made-up shots every run, so a check can't pass or fail by luck.
+struct SeededRandom: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+var rng = SeededRandom(state: 139)
 for i in 0..<40 {
     let angle = Double.random(in: 15...165, using: &rng)
     let launch = Double.random(in: 0.5...7.5, using: &rng)

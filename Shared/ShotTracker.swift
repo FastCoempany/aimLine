@@ -23,9 +23,10 @@ public final class ShotTracker {
         // (power-up icons, glowing special blocks) don't count, and neither do the game's aim-guide markers.
         // Laser rings are left out too: their four pink arcs spin after firing and looked like balls in flight,
         // so a shot never ended while a laser was on the board.
+        // +ball rings are left out for the same reason (their dashed rings turn).
         let blockCells = Set(board.cells.filter { c in
-            if case .laser = c.kind { return true }
-            return !c.kind.isItem && c.kind != .unknown
+            if c.kind.isItem { return true }
+            return c.kind != .unknown
         }.map { $0.row * 100 + $0.col })
         let blobs = BallTracker.find(board: board, image: image, blockCells: blockCells)
         // Moving = clearly shifted since the last frame and off the floor (the resting ball and the "x60" label
@@ -43,7 +44,8 @@ public final class ShotTracker {
         }
         // A volley can bunch up for a moment: the shot only ends after 0.6 s with nothing moving.
         if recording && now.timeIntervalSince(lastMotion) < 0.6 { return .settling }
-        if motionFrames > 0 { return .starting }
+        // A volley's worth of balls moving (not just the few markers of the aim guide while the player drags).
+        if motionFrames > 0 && movingBalls >= 5 { return .starting }
         return .still
     }
 }

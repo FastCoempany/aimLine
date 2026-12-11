@@ -136,7 +136,10 @@ public enum BoardDetector {
         // bottom can be hidden by the red danger glow. The board is 10 rows (more only if clearly taller).
         let cell = cellGuess
         let spanRows = Int((Double(best.1 + 1 - best.0) / cell).rounded())
-        let rows = spanRows >= 12 ? min(spanRows, 14) : 10
+        // Every board in the recordings is 10 rows; the taller reads were all mistakes (the control centre, the
+        // game-over screen, or the dark area under the board), so the row count is fixed.
+        _ = spanRows
+        let rows = 10
         let y0 = best.0
         let y1 = min(h, Int((Double(y0) + Double(rows) * cell).rounded()))
 
