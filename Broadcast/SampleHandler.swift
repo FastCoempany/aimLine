@@ -33,6 +33,8 @@ final class Engine {
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
     private var previousBlobs: [BallBlob] = []
+    private var motionFrames = 0             // consecutive frames with balls moving
+    private var lastMotion = Date.distantPast
     private var currentPlan: ShotPlanner.Plan?
     private var lastGuideAngle: Double?
     private var lastGuideDraw = Date.distantPast
@@ -101,17 +103,31 @@ final class Engine {
         // (power-up icons, glowing special blocks) don't count, and neither do the game's aim-guide markers.
         let blockCells = Set(board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
         let blobs = BallTracker.find(board: board, image: small, blockCells: blockCells)
-        let moving = blobs.filter { b in !previousBlobs.contains { abs($0.x - b.x) < 0.12 && abs($0.y - b.y) < 0.12 } }
+        // Moving = clearly shifted since the last frame and off the floor (the resting ball and the "x60" label
+        // sit on the floor; pulsing blocks and icons barely shift). Count blobs, not their estimated ball count.
+        let floorY = Double(board.rows) - 0.5
+        let moving = blobs.filter { b in
+            b.y < floorY && !previousBlobs.contains { abs($0.x - b.x) < 0.12 && abs($0.y - b.y) < 0.12 }
+        }
         previousBlobs = blobs
-        let movingBalls = moving.reduce(0) { $0 + $1.n }
-        if movingBalls >= 4 {
-            if !recorder.isRecordingShot { solvedSignature = "" }   // re-read the board when the shot ends
+        motionFrames = moving.count >= 3 ? motionFrames + 1 : 0
+        let shotInAir = motionFrames >= 3 || (recorder.isRecordingShot && moving.count >= 3)
+        if shotInAir {
+            lastMotion = Date()
+            // Only a real volley (5+ balls in the air) means the board will change; a few markers moving while
+            // the player drags the aim must not throw away the current suggestion.
+            if moving.reduce(0, { $0 + $1.n }) >= 5 { solvedSignature = "" }
             recorder.activeFrame(board: board, image: small)
             stableCount = 0
             resendIfStale()
             return
         }
-        if recorder.isRecordingShot { recorder.activeFrame(board: board, image: small, canStart: false) }
+        // A volley can bunch up for a moment: the shot only ends after 0.6 s with nothing moving.
+        if recorder.isRecordingShot && Date().timeIntervalSince(lastMotion) < 0.6 {
+            recorder.activeFrame(board: board, image: small, canStart: false)
+            stableCount = 0
+            return
+        }
         guard board.launchX != nil else {
             send(OverlayRenderer.message("Can't see your ball", "If this window covers the bottom of the board, drag it lower."), state: "nolaunch")
             return

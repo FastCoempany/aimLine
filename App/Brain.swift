@@ -15,7 +15,7 @@ final class Brain: ObservableObject {
     var sendParams: ((Data) -> Void)?
 
     init() {
-        file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("aimline-brain-v2.json")   // v2: fresh start after the screen-reading fixes
+        file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("aimline-brain-v3.json")   // v3: fresh start after fixing false and split shots
         if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(BrainState.self, from: data) { state = s }
         params = state.params; rules = state.rules
     }

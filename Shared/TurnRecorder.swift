@@ -84,7 +84,10 @@ public final class TurnRecorder {
     public func boardAtRest(_ snap: RecordedBoard, blockCells: Set<Int>) {
         if var t = turn {
             t.after = snap; t.endedBy = "board"
-            onTurn?(t)
+            // Too short or too few balls to have been a real shot: drop it.
+            let duration = t.frames.last?.t ?? 0
+            let maxBalls = t.frames.map { $0.balls.reduce(0) { $0 + $1.n } }.max() ?? 0
+            if duration >= 1.0 && maxBalls >= 5 { onTurn?(t) }
             turn = nil
         }
         resting = snap
