@@ -129,7 +129,8 @@ public enum BoardDetector {
             for x in x0..<x1 where kinds[y * w + x] == board { c += 1 }
             return Double(c) / Double(x1 - x0) > 0.06
         }
-        while loose(best.1 + 1) { best.1 += 1 }
+        // Only the top edge is stretched. Below the board, the game's dark round buttons can look loosely like
+        // board colour, and stretching into them once made a 10-row board read as 14 rows.
         while loose(best.0 - 1) { best.0 -= 1 }
         // Measure from the top edge: the game's top row is always empty, so the edge there is clean, while the
         // bottom can be hidden by the red danger glow. The board is 10 rows (more only if clearly taller).

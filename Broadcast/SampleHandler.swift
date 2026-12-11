@@ -80,7 +80,8 @@ final class Engine {
         queue.async {
             autoreleasepool { self.process(pb) }
             let recording = self.recorder.isRecordingShot
-            self.lock.lock(); self.busy = false; self.fastMode = recording; self.lock.unlock()
+            let fast = recording || self.tracker.seesMotion
+            self.lock.lock(); self.busy = false; self.fastMode = fast; self.lock.unlock()
         }
     }
 
@@ -110,6 +111,10 @@ final class Engine {
         case .settling:
             recorder.activeFrame(board: board, image: small, canStart: false)
             stableCount = 0
+            return
+        case .starting:
+            stableCount = 0
+            resendIfStale()
             return
         case .still:
             break
@@ -148,7 +153,7 @@ final class Engine {
         onTarget = false
         liveCache = [:]
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
-        let restingCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })
+        let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
     }
 

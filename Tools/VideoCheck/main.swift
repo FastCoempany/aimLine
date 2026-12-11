@@ -46,7 +46,7 @@ for path in args.dropFirst(2) {
         frames += 1
         videoT = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb))
         // Like the phone: every frame while a shot is being recorded, 4 a second otherwise.
-        if !recorder.isRecordingShot && videoT - lastProcessed < 0.25 { continue }
+        if !recorder.isRecordingShot && !tracker.seesMotion && videoT - lastProcessed < 0.25 { continue }
         lastProcessed = videoT
         guard let pb = CMSampleBufferGetImageBuffer(sb) else { continue }
         let img = CIImage(cvPixelBuffer: pb)
@@ -65,6 +65,9 @@ for path in args.dropFirst(2) {
             continue
         case .settling:
             recorder.activeFrame(board: board, image: small, canStart: false)
+            stableCount = 0
+            continue
+        case .starting:
             stableCount = 0
             continue
         case .still:
@@ -86,7 +89,7 @@ for path in args.dropFirst(2) {
         for s in specials { specialsSeen[s, default: 0] += 1 }
         print(String(format: "  %6.2fs settled board %@ specials: %@", videoT, String(sig.prefix(40)),
                      specials.isEmpty ? "none" : specials.joined(separator: " ")))
-        let blockCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })
+        let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small, time: Date(timeIntervalSince1970: videoT)), blockCells: blockCells)
     }
     func describe(_ t: RecordedTurn) -> String {
