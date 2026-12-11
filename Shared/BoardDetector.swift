@@ -50,7 +50,9 @@ public struct DetectedBoard {
     public var imageHeight: Int = 0
 
     public var signature: String {
-        let c = cells.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
+        // Items balls fly through (laser rings, +ball rings) are left out: their rings turn, so how they read can
+        // change from one frame to the next, and that once kept a still board from ever counting as settled.
+        let c = cells.filter { !$0.kind.isItem }.sorted { ($0.row, $0.col) < ($1.row, $1.col) }
             .map { "\($0.row),\($0.col),\($0.kind)" }.joined(separator: ";")
         let l = launchX.map { String(format: "%.1f", ($0 * 2).rounded() / 2) } ?? "-"
         return "\(rows)x\(cols)|\(l)|\(c)"
