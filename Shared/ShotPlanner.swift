@@ -92,7 +92,7 @@ public enum ShotPlanner {
         }
         let balls = reading.ballCount ?? defaultBallCount
         var input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
-                                launchX: launch, ballRadius: params.ballRadius, ballCount: min(balls, 60))
+                                launchX: launch, ballRadius: params.ballRadius, ballCount: min(balls, 200))
         input.minAngle = params.minAngle
         input.maxAngle = params.maxAngle
         if quick { input.angleStep = 1; input.ballCount = min(balls, 30) }
