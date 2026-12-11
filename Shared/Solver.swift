@@ -187,7 +187,9 @@ public enum Solver {
         func registerKill(_ i: Int, _ ball: Int) {
             out.kills += 1
             let row = Double(input.blocks[i].row)
-            let rowWeight = row >= Double(input.rows) - 3 ? 25 : 1 + 2 * row / Double(input.rows)
+            // A block left in the row just above the floor drops onto the floor next turn and ends the game, so
+            // clearing it outweighs everything else. The two rows above that come next.
+            let rowWeight = row >= Double(input.rows) - 2 ? 1000 : row >= Double(input.rows) - 4 ? 25 : 1 + 2 * row / Double(input.rows)
             let earliness = 1 - Double(ball) / Double(max(balls, 1))
             out.killScore += 1000 * rowWeight + 200 * earliness
         }
