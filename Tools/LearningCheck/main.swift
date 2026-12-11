@@ -82,5 +82,36 @@ if let r = Solver.solve(input) {
     check(r.candidates.count >= 2, "keeps several candidate shots for the self-check")
 }
 
+// 6) Special bricks: a made-up icon at row 6, column 3 that hits every block in its row once per ball passing
+//    through it. The learner must work that out from damage the balls alone can't explain.
+let icon = String(repeating: "c040a0", count: 144)
+let rowBlocks: [(Int, Int, String, Int)] = [(6,0,"sq",300),(6,1,"sq",300),(6,6,"sq",300),(6,7,"sq",300),(2,2,"sq",60),(3,5,"sq",80),(1,6,"sq",70)]
+let trueEffect = SpecialEffect(offsets: [[0,-3],[0,-2],[0,-1],[0,1],[0,2],[0,3],[0,4]], perPass: 1)
+var types: [SpecialType] = []
+var fired = 0
+for i in 0..<120 {
+    let angle = Double.random(in: 20...160, using: &rng)
+    let launch = Double.random(in: 0.5...7.5, using: &rng)
+    var inp = SolverInput(cols: 8, rows: 10,
+        blocks: rowBlocks.map { SolverBlock(row: $0.0, col: $0.1, kind: .square, hp: $0.3, hpKnown: true) },
+        extraBalls: [], launchX: launch, ballRadius: trueRadius, ballCount: 40)
+    inp.specials = [SolverSpecial(row: 6, col: 3, effect: trueEffect)]
+    let sim = Solver.hitsAndPasses(inp, angle: angle, balls: 40)
+    if sim.passes[0] > 0 { fired += 1 }
+    let outcomes = rowBlocks.enumerated().map { BlockOutcome(r: $1.0, c: $1.1, kind: $1.2, hpBefore: $1.3, damage: sim.hits[$0]) }
+    let facts = TurnFacts(time: Double(i), rows: 10, cols: 8, launchX: launch, aimAngle: angle, ballsBefore: 40, ballsAfter: 40,
+                          rowsDropped: 1, blocks: outcomes, unreadBlocks: [], rings: [], newCells: [], ballColours: [:], framesPerSecond: nil,
+                          specials: [RecordedCell(r: 6, c: 3, kind: "unknown", hp: nil, thumb: icon)])
+    SpecialLearner.update(&types, facts: facts, radius: trueRadius)
+}
+print("special set off in", fired, "of 120 made-up shots; types seen:", types.count)
+if let t = types.first, let learned = SpecialLearner.infer(t) {
+    print("learned:", learned.summary, "offsets", learned.effect.offsets, "per pass", learned.effect.perPass)
+    check(types.count == 1, "groups the icon as one type")
+    check(learned.summary == "hits its row", "works out that it hits its row")
+    check(Set(learned.effect.offsets.map { $0[1] }).isSubset(of: [-3, -2, -1, 1, 2, 3, 4]) && learned.effect.offsets.count >= 3, "finds the right squares")
+    check(abs(learned.effect.perPass - 1) < 0.35, "works out about one hit per ball passing through")
+} else { check(false, "learned nothing about the special brick") }
+
 print(failures == 0 ? "ALL LEARNING CHECKS PASSED" : "\(failures) LEARNING CHECKS FAILED")
 exit(failures == 0 ? 0 : 1)

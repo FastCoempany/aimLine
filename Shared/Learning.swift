@@ -17,7 +17,21 @@ public struct PhysicsParams: Codable, Equatable {
     /// Shots where the player took the suggested shot, and how often the prediction held on those.
     public var followedShots: Int = 0
     public var followedAccuracy: Double?
+    /// Special bricks whose effect has been worked out, matched on the board by their look.
+    public var learnedSpecials: [LearnedSpecial] = []
     public init() {}
+}
+
+public struct LearnedSpecial: Codable, Equatable {
+    public var thumb: String
+    public var effect: SpecialEffect
+    public var summary: String       // e.g. "hits its whole row"
+    public var firings: Int
+
+    /// Effect for a brick that looks like `thumb`, if one has been learned.
+    public static func match(_ thumb: String, in list: [LearnedSpecial]) -> LearnedSpecial? {
+        list.first { RuleStats.similar($0.thumb, thumb) }
+    }
 }
 
 // MARK: - What happened in one turn
@@ -48,6 +62,8 @@ public struct TurnFacts: Codable {
     public var suggestedAngle: Double? = nil
     /// True when the shot fired was within 1° of AimLine's suggestion.
     public var followed: Bool = false
+    /// Special bricks on the board before the shot (unusual look, with or without a number).
+    public var specials: [RecordedCell] = []
 }
 
 public enum TurnAnalysis {
@@ -134,7 +150,8 @@ public enum TurnAnalysis {
                          blocks: blocks, unreadBlocks: unread, rings: rings,
                          newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps,
                          suggestedAngle: before.suggestedAngle,
-                         followed: before.suggestedAngle.map { abs($0 - aim) <= 1 } ?? false)
+                         followed: before.suggestedAngle.map { abs($0 - aim) <= 1 } ?? false,
+                         specials: before.cells.filter { $0.kind == "unknown" })
     }
 }
 
@@ -154,12 +171,15 @@ public enum Calibrator {
     }
 
     /// Share of readable blocks whose outcome (destroyed or not, and damage within 15%) the physics gets right.
-    public static func score(_ facts: TurnFacts, radius: Double) -> (right: Int, total: Int) {
+    public static func score(_ facts: TurnFacts, radius: Double, specials: [LearnedSpecial] = []) -> (right: Int, total: Int) {
         let all = facts.blocks + facts.unreadBlocks
-        let input = SolverInput(cols: facts.cols, rows: facts.rows,
+        var input = SolverInput(cols: facts.cols, rows: facts.rows,
                                 blocks: all.map { SolverBlock(row: $0.r, col: $0.c, kind: kind($0.kind), hp: $0.hpBefore, hpKnown: true) },
                                 extraBalls: facts.rings.map { Vec2(Double($0[1]) + 0.5, Double($0[0]) + 0.5) },
                                 launchX: facts.launchX, ballRadius: radius, ballCount: min(facts.ballsBefore ?? 40, 250))
+        input.specials = facts.specials.map {
+            SolverSpecial(row: $0.r, col: $0.c, effect: LearnedSpecial.match($0.thumb, in: specials)?.effect)
+        }
         let hits = Solver.hits(input, angle: facts.aimAngle, balls: input.ballCount)
         var right = 0
         for (i, b) in facts.blocks.enumerated() {
@@ -183,7 +203,7 @@ public enum Calibrator {
         for r in radiusCandidates {
             var right = 0.0, total = 0.0
             for f in recent {
-                let s = score(f, radius: r)
+                let s = score(f, radius: r, specials: current.learnedSpecials)
                 let w = f.followed ? 3.0 : 1.0
                 right += w * Double(s.right); total += w * Double(s.total)
             }
@@ -200,7 +220,7 @@ public enum Calibrator {
         p.radiusWeights = raw.map { $0 / sum }
         p.robust = top < 0.7
         for f in recent where f.followed {
-            let s = score(f, radius: p.ballRadius); followedRight += s.right; followedTotal += s.total
+            let s = score(f, radius: p.ballRadius, specials: current.learnedSpecials); followedRight += s.right; followedTotal += s.total
         }
         p.followedShots = history.filter { $0.followed }.count
         p.followedAccuracy = followedTotal > 0 ? Double(followedRight) / Double(followedTotal) : nil
@@ -211,6 +231,77 @@ public enum Calibrator {
             p.maxAngle = 180 - p.minAngle
         }
         return p
+    }
+}
+
+// MARK: - Special bricks, worked out from damage the balls can't explain
+
+public struct SpecialType: Codable {
+    public var thumb: String
+    public var seen = 0                         // shots it was on the board for
+    public var fired = 0                        // shots in which balls set it off
+    public var damage: [String: Double] = [:]   // "dr,dc" -> unexplained damage at that offset, summed
+    public var present: [String: Int] = [:]     // "dr,dc" -> firings with a block at that offset
+    public var passes: [String: Int] = [:]      // "dr,dc" -> ball passes during those firings
+    public init(thumb: String) { self.thumb = thumb }
+}
+
+public enum SpecialLearner {
+    public static let minFirings = 4
+
+    /// Adds one shot: for each special brick the balls set off, where did damage the balls alone can't explain land?
+    public static func update(_ types: inout [SpecialType], facts: TurnFacts, radius: Double) {
+        guard !facts.specials.isEmpty, !facts.blocks.isEmpty else { return }
+        let all = facts.blocks + facts.unreadBlocks
+        var input = SolverInput(cols: facts.cols, rows: facts.rows,
+                                blocks: all.map { SolverBlock(row: $0.r, col: $0.c, kind: Calibrator.kind($0.kind), hp: $0.hpBefore, hpKnown: true) },
+                                extraBalls: facts.rings.map { Vec2(Double($0[1]) + 0.5, Double($0[0]) + 0.5) },
+                                launchX: facts.launchX, ballRadius: radius, ballCount: min(facts.ballsBefore ?? 40, 250))
+        input.specials = facts.specials.map { SolverSpecial(row: $0.r, col: $0.c, effect: nil) }
+        let sim = Solver.hitsAndPasses(input, angle: facts.aimAngle, balls: input.ballCount)
+        for (j, sp) in facts.specials.enumerated() {
+            var t: Int
+            if let i = types.firstIndex(where: { RuleStats.similar($0.thumb, sp.thumb) }) { t = i }
+            else if types.count < 30 { types.append(SpecialType(thumb: sp.thumb)); t = types.count - 1 }
+            else { continue }
+            types[t].seen += 1
+            let p = sim.passes[j]
+            guard p > 0 else { continue }
+            types[t].fired += 1
+            for (i, b) in facts.blocks.enumerated() {
+                let dr = b.r - sp.r, dc = b.c - sp.c
+                if dr == 0 && dc == 0 { continue }
+                let key = "\(dr),\(dc)"
+                types[t].present[key, default: 0] += 1
+                types[t].passes[key, default: 0] += p
+                types[t].damage[key, default: 0] += Double(max(0, b.damage - sim.hits[i]))
+            }
+        }
+    }
+
+    /// The squares a type reliably damages and how hard, once it has gone off enough times.
+    public static func infer(_ t: SpecialType) -> LearnedSpecial? {
+        guard t.fired >= minFirings else { return nil }
+        var offsets: [[Int]] = [], rates: [Double] = []
+        for (key, n) in t.present where n >= 3 {
+            let rate = (t.damage[key] ?? 0) / Double(max(t.passes[key] ?? 0, 1))
+            guard rate >= 0.3 else { continue }
+            let parts = key.split(separator: ",").compactMap { Int($0) }
+            guard parts.count == 2 else { continue }
+            offsets.append(parts); rates.append(rate)
+        }
+        guard !offsets.isEmpty else { return nil }
+        let perPass = rates.reduce(0, +) / Double(rates.count)
+        return LearnedSpecial(thumb: t.thumb, effect: SpecialEffect(offsets: offsets.sorted { ($0[0], $0[1]) < ($1[0], $1[1]) }, perPass: perPass),
+                              summary: describe(offsets), firings: t.fired)
+    }
+
+    public static func describe(_ offsets: [[Int]]) -> String {
+        if offsets.allSatisfy({ $0[0] == 0 }) { return "hits its row" }
+        if offsets.allSatisfy({ $0[1] == 0 }) { return "hits its column" }
+        if offsets.allSatisfy({ $0[0] == 0 || $0[1] == 0 }) { return "hits its row and column" }
+        if offsets.allSatisfy({ abs($0[0]) <= 1 && abs($0[1]) <= 1 }) { return "hits the squares around it" }
+        return "hits \(offsets.count) squares around it"
     }
 }
 
@@ -272,12 +363,14 @@ public struct BrainState: Codable {
     public var rules = RuleStats()
     public var history: [TurnFacts] = []      // the most recent 400 shots
     public var totalLearned = 0               // every shot ever learned from
+    public var specialTypes: [SpecialType] = []
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case params, rules, history, totalLearned }
+    enum CodingKeys: String, CodingKey { case params, rules, history, totalLearned, specialTypes }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        params = try c.decodeIfPresent(PhysicsParams.self, forKey: .params) ?? PhysicsParams()
+        params = (try? c.decodeIfPresent(PhysicsParams.self, forKey: .params)) ?? PhysicsParams()
+        specialTypes = (try? c.decodeIfPresent([SpecialType].self, forKey: .specialTypes)) ?? []
         rules = try c.decodeIfPresent(RuleStats.self, forKey: .rules) ?? RuleStats()
         history = try c.decodeIfPresent([TurnFacts].self, forKey: .history) ?? []
         // files saved before this field existed: start the total from what was kept
@@ -291,6 +384,8 @@ public struct BrainState: Codable {
         if history.count > 400 { history.removeFirst(history.count - 400) }
         rules.add(facts)
         params = Calibrator.fit(history, current: params)
+        SpecialLearner.update(&specialTypes, facts: facts, radius: params.ballRadius)
+        params.learnedSpecials = specialTypes.compactMap { SpecialLearner.infer($0) }
         params.shotsLearned = totalLearned
         return true
     }

@@ -146,7 +146,8 @@ final class Engine {
         // Full-size copy only when a new board needs its numbers read.
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
         let scale = Double(full.width) / Double(Engine.detectWidth)
-        guard var plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
+        guard var plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params,
+                                          thumb: { r, c in BallTracker.thumbnail(board: board, image: small, row: r, col: c) }) else { return }
         // Stick with the suggestion already given for this same board unless the new one is clearly (>5%) better:
         // two very different shots often score almost the same, and tiny reading changes must not flip between them.
         if let old = keptPlan, old.board.signature == sig, let oldShot = old.result, let newShot = plan.result,

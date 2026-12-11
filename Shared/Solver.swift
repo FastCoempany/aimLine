@@ -36,6 +36,20 @@ public struct SolverBlock {
     public var hpKnown: Bool
 }
 
+/// What a special brick does when a ball passes through it (or hits it, for one with a number).
+public struct SpecialEffect: Codable, Equatable {
+    public var offsets: [[Int]]      // [row offset, column offset] of the squares it hits
+    public var perPass: Double       // hits each of those squares takes per ball that passes through
+    public init(offsets: [[Int]], perPass: Double) { self.offsets = offsets; self.perPass = perPass }
+}
+
+public struct SolverSpecial {
+    public var row: Int
+    public var col: Int
+    public var effect: SpecialEffect?
+    public init(row: Int, col: Int, effect: SpecialEffect?) { self.row = row; self.col = col; self.effect = effect }
+}
+
 public struct SolverInput {
     public var cols: Int
     public var rows: Int
@@ -50,6 +64,8 @@ public struct SolverInput {
     /// When the physics is still uncertain, judge each angle by its worst result within ±1°, so only forgiving
     /// shots win.
     public var robust: Bool = false
+    /// Special bricks on the board, with their learned effect when known.
+    public var specials: [SolverSpecial] = []
 }
 
 public struct ShotResult {
@@ -126,6 +142,7 @@ public enum Solver {
         var killScore = 0.0
         var path: [Vec2] = []
         var hitsPerBlock: [Int] = []
+        var specialPasses: [Int] = []
     }
 
     static func simulate(_ input: SolverInput, edges: [Edge], angle: Double, balls: Int, recordPath: Bool) -> SimOutcome {
@@ -134,6 +151,32 @@ public enum Solver {
         var picked = [Bool](repeating: false, count: input.extraBalls.count)
         var out = SimOutcome()
         out.hitsPerBlock = [Int](repeating: 0, count: input.blocks.count)
+        out.specialPasses = [Int](repeating: 0, count: input.specials.count)
+        var blockAt: [Int: Int] = [:]
+        for (i, b) in input.blocks.enumerated() { blockAt[b.row * 100 + b.col] = i }
+        let specialBlock: [Int?] = input.specials.map { blockAt[$0.row * 100 + $0.col] }
+        var extra = [Double](repeating: 0, count: input.blocks.count)
+        func registerKill(_ i: Int, _ ball: Int) {
+            out.kills += 1
+            let row = Double(input.blocks[i].row)
+            let rowWeight = row >= Double(input.rows) - 3 ? 25 : 1 + 2 * row / Double(input.rows)
+            let earliness = 1 - Double(ball) / Double(max(balls, 1))
+            out.killScore += 1000 * rowWeight + 200 * earliness
+        }
+        func fire(_ j: Int, _ ball: Int) {
+            out.specialPasses[j] += 1
+            guard let eff = input.specials[j].effect else { return }
+            let sp = input.specials[j]
+            for off in eff.offsets where off.count == 2 {
+                guard let bi = blockAt[(sp.row + off[0]) * 100 + sp.col + off[1]], hp[bi] > 0 else { continue }
+                extra[bi] += eff.perPass
+                while extra[bi] >= 1 && hp[bi] > 0 {
+                    extra[bi] -= 1; hp[bi] -= 1
+                    out.hitsPerBlock[bi] += 1; out.damage += 1
+                    if hp[bi] == 0 { registerKill(bi, ball) }
+                }
+            }
+        }
         let a = angle * .pi / 180
         let maxBounces = 120
         let pickupR = 0.35 + rad
@@ -141,6 +184,7 @@ public enum Solver {
         for ball in 0..<balls {
             var x = input.launchX, y = H - rad
             var dx = cos(a), dy = -sin(a)
+            var passed = [Bool](repeating: false, count: input.specials.count)
             if recordPath && ball == 0 { out.path = [Vec2(x, y)] }
             for _ in 0..<maxBounces {
                 var best = Double.greatestFiniteMagnitude
@@ -179,6 +223,17 @@ public enum Solver {
                         if t < best && t > -pickupR { picked[j] = true; out.pickups += 1 }
                     }
                 }
+                // Balls passing through a special brick that has no number (an icon) set it off.
+                for j in 0..<input.specials.count where !passed[j] && specialBlock[j] == nil {
+                    let c = Vec2(Double(input.specials[j].col) + 0.5, Double(input.specials[j].row) + 0.5)
+                    let fx = x - c.x, fy = y - c.y
+                    let bq = fx * dx + fy * dy
+                    let disc = bq * bq - (fx * fx + fy * fy - 0.45 * 0.45)
+                    if disc >= 0 {
+                        let t = -bq - disc.squareRoot()
+                        if t < best && t > -0.45 { passed[j] = true; fire(j, ball) }
+                    }
+                }
                 if hit == -3 { break }
                 x += dx * best; y += dy * best
                 if recordPath && ball == 0 { out.path.append(Vec2(x, y)) }
@@ -197,13 +252,11 @@ public enum Solver {
                     hp[e.block] -= 1
                     out.hitsPerBlock[e.block] += 1
                     out.damage += 1
-                    if hp[e.block] == 0 {
-                        out.kills += 1
-                        // Blocks one or two rows from the bottom end the game next turn: clearing them comes first.
-                        let row = Double(input.blocks[e.block].row)
-                        let rowWeight = row >= H - 3 ? 25 : 1 + 2 * row / H
-                        let earliness = 1 - Double(ball) / Double(max(balls, 1))
-                        out.killScore += 1000 * rowWeight + 200 * earliness
+                    // Blocks within three rows of the bottom end the game soon: clearing them comes first.
+                    if hp[e.block] == 0 { registerKill(e.block, ball) }
+                    // A numbered special brick goes off when a ball hits it.
+                    for j in 0..<input.specials.count where !passed[j] && specialBlock[j] == e.block {
+                        passed[j] = true; fire(j, ball)
                     }
                 }
                 // Keep the ball from sliding along the floor or ceiling forever.
@@ -237,6 +290,12 @@ public enum Solver {
     /// Hits each block takes from a full volley at one angle. Used to check the physics against real shots.
     public static func hits(_ input: SolverInput, angle: Double, balls: Int) -> [Int] {
         simulate(input, edges: buildEdges(input), angle: angle, balls: balls, recordPath: false).hitsPerBlock
+    }
+
+    /// Hits per block and how many balls set off each special brick.
+    public static func hitsAndPasses(_ input: SolverInput, angle: Double, balls: Int) -> (hits: [Int], passes: [Int]) {
+        let o = simulate(input, edges: buildEdges(input), angle: angle, balls: balls, recordPath: false)
+        return (o.hitsPerBlock, o.specialPasses)
     }
 
     static func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore }

@@ -99,8 +99,12 @@ struct BrainPanel: View {
                     Text("Big ball jumps seen: \(brain.rules.ballJumps.count), largest +\(brain.rules.ballJumps.max() ?? 0)")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Text("Special block looks found: \(brain.rules.unknownLooks.count)")
+                Text("Special bricks: \(brain.rules.unknownLooks.count) looks seen, \(brain.params.learnedSpecials.count) worked out")
                     .font(.footnote).foregroundStyle(.secondary)
+                ForEach(Array(brain.params.learnedSpecials.enumerated()), id: \.offset) { _, sp in
+                    Text(String(format: "• one special brick %@ (%.1f hits per ball, seen go off %d times)", sp.summary, sp.effect.perPass, sp.firings))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if brain.params.followedShots > 0 {
                 Text("You took its suggested shot \(brain.params.followedShots) times" + (brain.params.followedAccuracy.map { " · predictions held on \(Int(($0 * 100).rounded()))% of blocks" } ?? ""))

@@ -55,7 +55,8 @@ public enum ShotPlanner {
     }
 
     public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true,
-                            params: PhysicsParams = PhysicsParams(), quick: Bool = false) -> Plan? {
+                            params: PhysicsParams = PhysicsParams(), quick: Bool = false,
+                            thumb: ((Int, Int) -> String)? = nil) -> Plan? {
         guard let launch = board.launchX else { return nil }
         let reading = (readNumbers && !quick)
             ? NumberReader.read(fullImage: fullImage, board: board, detectScale: detectScale)
@@ -74,8 +75,9 @@ public enum ShotPlanner {
         for (key, hp) in reading.extraBlocks {
             let parts = key.split(separator: ",").compactMap { Int($0) }
             guard parts.count == 2, !blocks.contains(where: { $0.row == parts[0] && $0.col == parts[1] }) else { continue }
-            blocks.append(SolverBlock(row: parts[0], col: parts[1], kind: .square, hp: hp, hpKnown: true))
-            board.cells.append(DetectedCell(row: parts[0], col: parts[1], kind: .square))
+            // Numbered but unusual-looking: a special brick with a number. Solid like a square.
+            blocks.append(SolverBlock(row: parts[0], col: parts[1], kind: .unknown, hp: hp, hpKnown: true))
+            board.cells.append(DetectedCell(row: parts[0], col: parts[1], kind: .unknown))
         }
         let balls = reading.ballCount ?? defaultBallCount
         var input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
@@ -84,6 +86,12 @@ public enum ShotPlanner {
         input.maxAngle = params.maxAngle
         if quick { input.angleStep = 1; input.ballCount = min(balls, 30) }
         input.robust = params.robust
+        // Special bricks, with the effect learned for their look when there is one.
+        if let thumb = thumb {
+            input.specials = board.cells.filter { $0.kind == .unknown }.map { c in
+                SolverSpecial(row: c.row, col: c.col, effect: LearnedSpecial.match(thumb(c.row, c.col), in: params.learnedSpecials)?.effect)
+            }
+        }
         let result = Solver.solve(input)
         let mark = result.flatMap { AimLandmark.describe(input, path: $0.path) }
         var plan = Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
