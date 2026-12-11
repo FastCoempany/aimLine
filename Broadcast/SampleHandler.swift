@@ -36,6 +36,7 @@ final class Engine {
     private var motionFrames = 0             // consecutive frames with balls moving
     private var lastMotion = Date.distantPast
     private var currentPlan: ShotPlanner.Plan?
+    private var keptPlan: ShotPlanner.Plan?
     private var lastGuideAngle: Double?
     private var lastGuideDraw = Date.distantPast
     private var guideReadings: [Double] = []
@@ -145,7 +146,15 @@ final class Engine {
         // Full-size copy only when a new board needs its numbers read.
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
         let scale = Double(full.width) / Double(Engine.detectWidth)
-        guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
+        guard var plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params) else { return }
+        // Stick with the suggestion already given for this same board unless the new one is clearly (>5%) better:
+        // two very different shots often score almost the same, and tiny reading changes must not flip between them.
+        if let old = keptPlan, old.board.signature == sig, let oldShot = old.result, let newShot = plan.result,
+           abs(oldShot.angle - newShot.angle) > 0.5 {
+            let oldNow = Solver.outcome(plan.input, angle: oldShot.angle).score
+            if newShot.rawScore <= 1.05 * oldNow { plan = old }
+        }
+        keptPlan = plan
         solvedSignature = sig
         currentPlan = plan
         lastGuideAngle = nil
