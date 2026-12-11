@@ -74,8 +74,14 @@ enum OverlayRenderer {
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
                 let conf = plan.confidence >= 0.97 ? "97%+ sure this is the best shot"
                     : String(format: "%.0f%% sure this is the best shot", plan.confidence * 100)
-                draw(conf, at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
-                     color: plan.confidence >= 0.97 ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(white: 0.9, alpha: 1), width: textW)
+                if plan.bottomLeft > 0 {
+                    // Honest warning: nothing clears the block about to land on the floor.
+                    draw(plan.bottomLeft == 1 ? "No shot clears the bottom block" : "No shot clears the bottom blocks",
+                         at: CGPoint(x: textX, y: 300), size: 26, weight: .bold, color: UIColor(red: 1, green: 0.35, blue: 0.3, alpha: 1), width: textW)
+                } else {
+                    draw(conf, at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
+                         color: plan.confidence >= 0.97 ? UIColor(red: 0.3, green: 1, blue: 0.4, alpha: 1) : UIColor(white: 0.9, alpha: 1), width: textW)
+                }
                 draw(stats, at: CGPoint(x: textX, y: 340), size: 22, weight: .medium, color: UIColor(white: 0.85, alpha: 1), width: textW)
                 let learnText: String
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }

@@ -16,6 +16,8 @@ public enum ShotPlanner {
         public var quick: Bool = false
         /// Share of the self-check tests in which the suggested shot stayed best (0...1).
         public var confidence: Double = 0
+        /// Blocks in the row just above the floor that even the best shot leaves standing (they end the game next turn).
+        public var bottomLeft: Int = 0
     }
 
     /// Tries to break its own pick: re-runs the best few shots under every ball size it still finds believable,
@@ -107,6 +109,12 @@ public enum ShotPlanner {
         var plan = Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
                         ballCountShown: balls, landmark: mark, quick: quick)
         if let r = result, !quick { plan.confidence = confidence(input: input, result: r, params: params) }
+        if let r = result {
+            let hits = Solver.hits(input, angle: r.angle, balls: input.ballCount)
+            plan.bottomLeft = input.blocks.indices.filter { i in
+                input.blocks[i].row >= input.rows - 2 && hits[i] < input.blocks[i].hp
+            }.count
+        }
         return plan
     }
 }
