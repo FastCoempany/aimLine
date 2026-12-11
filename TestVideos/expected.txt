@@ -1,1 +1,10 @@
-# <recording> <number of real shots in it>
+# <recording> <number of complete shots in it>, counted by eye from 1-per-second frames.
+# A shot already in the air when a recording starts, or still in the air when it ends, does not count.
+rec_23-28-41.mp4 0
+rec_23-29-07.mp4 1
+rec_23-35-43.mp4 3
+rec_23-36-39.mp4 2
+rec_23-37-23.mp4 1
+rec_23-37-44.mp4 1
+rec_23-38-16.mp4 2
+rec_23-38-49.mp4 1
