@@ -79,6 +79,12 @@ let t1 = Date()
 if let q = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, quick: true) {
     print(String(format: "QUICK angle=%.1f time=%.2fs aim: %@", q.result?.angle ?? -1, Date().timeIntervalSince(t1), q.landmark?.text ?? "none"))
 }
+do {
+    let hits = Solver.hits(plan.input, angle: r.angle, balls: plan.input.ballCount)
+    let danger = plan.input.blocks.indices.filter { plan.input.blocks[$0].row >= plan.input.rows - 3 }
+    print("danger rows after best shot:", danger.map { i in
+        let b = plan.input.blocks[i]; return "r\(b.row)c\(b.col) \(b.hp)->\(max(0, b.hp - hits[i]))" }.joined(separator: " "))
+}
 print(String(format: "BEST angle=%.1f dmg=%d kills=%d pickups=%d time=%.2fs", r.angle, r.damage, r.kills, r.pickups, Date().timeIntervalSince(t0)))
 
 // Draw the path on the screenshot.
