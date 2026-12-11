@@ -33,6 +33,8 @@ public struct RecordedTurn: Codable {
     public var frames: [RecordedFrame]
     public var after: RecordedBoard?
     public var endedBy: String       // "board" or "timeout"
+    /// The game's own count of hits for this shot, read from the number above the board.
+    public var gameDamage: Int? = nil
 }
 
 public enum CellKindCode {
@@ -118,6 +120,14 @@ public final class TurnRecorder {
     }
 
     /// Ends a shot that never reached a readable board (for example the game ended or the user left).
+    /// The game shows a running count of hits above the board while a shot is going. It only goes up, so the
+    /// largest reading is the shot's total.
+    public func noteGameDamage(_ value: Int) {
+        guard var t = turn else { return }
+        t.gameDamage = max(t.gameDamage ?? 0, value)
+        turn = t
+    }
+
     public func tick() {
         guard var t = turn, now().timeIntervalSince(lastActivity) > 20 else { return }
         t.endedBy = "timeout"

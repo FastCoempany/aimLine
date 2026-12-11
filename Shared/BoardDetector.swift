@@ -181,7 +181,7 @@ public enum BoardDetector {
                     if pink {
                         let dy = Double(yy) - half, dx = Double(xx) - half
                         let rr = (dx * dx + dy * dy).squareRoot() / Double(s)
-                        if rr > 0.3 && rr < 0.5 && dx != 0 && dy != 0 { quad[(dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1)] += 1 }
+                        if rr > 0.28 && rr < 0.52 && dx != 0 && dy != 0 { quad[(dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1)] += 1 }
                     }
                     if yy >= q && yy < s - q && xx >= q && xx < s - q {
                         centreN += 1
@@ -202,7 +202,12 @@ public enum BoardDetector {
             }
             let cb = Double(centreBoard) / Double(max(centreN, 1))
             let cw = Double(centreWhite) / Double(max(centreN, 1))
-            if Double(quad.min() ?? 0) >= 0.008 * Double(s * s) && cb > 0.25 {
+            // The ring is four pink arcs that turn, so at some moments one side shows little pink: ask for enough
+            // pink around the ring and pink on both left and right, or both top and bottom.
+            let t = 0.012 * Double(s * s)
+            let left = Double(quad[0] + quad[2]), right = Double(quad[1] + quad[3])
+            let top = Double(quad[0] + quad[1]), bottom = Double(quad[2] + quad[3])
+            if cb > 0.25 && left + right >= 0.035 * Double(s * s) && ((left >= t && right >= t) || (top >= t && bottom >= t)) {
                 var horizontal = Double(hBar) / Double(max(hN, 1)) > 0.15
                 var vertical = Double(vBar) / Double(max(vN, 1)) > 0.15
                 if !horizontal && !vertical { horizontal = true; vertical = true }

@@ -33,6 +33,20 @@ final class Engine {
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
     private let tracker = ShotTracker()
+    private var lastCounterRead = Date.distantPast
+
+    /// While a shot is going, read the game's own hit count above the board about twice a second.
+    private func readCounterIfDue(_ ci: CIImage, board: DetectedBoard) {
+        guard recorder.isRecordingShot, Date().timeIntervalSince(lastCounterRead) > 0.5 else { return }
+        lastCounterRead = Date()
+        // Only the small area above the board is turned into an image (Core Image counts from the bottom).
+        let r = NumberReader.counterRect(board: board, fullWidth: Int(ci.extent.width), fullHeight: Int(ci.extent.height))
+        guard r.width > 20, r.height > 10 else { return }
+        let ciRect = CGRect(x: r.minX, y: ci.extent.height - r.maxY, width: r.width, height: r.height)
+        guard let crop = ciContext.createCGImage(ci, from: ciRect),
+              let v = NumberReader.readCounter(crop: crop) else { return }
+        recorder.noteGameDamage(v)
+    }
     private var currentPlan: ShotPlanner.Plan?
     private var keptPlan: ShotPlanner.Plan?
     private var lastGuideAngle: Double?
@@ -101,6 +115,7 @@ final class Engine {
         }
         switch tracker.update(board: board, image: small, recording: recorder.isRecordingShot, now: Date()) {
         case .inAir:
+            readCounterIfDue(ci, board: board)
             // Only a real volley (5+ balls in the air) means the board will change; a few markers moving while
             // the player drags the aim must not throw away the current suggestion.
             if tracker.movingBalls >= 5 { solvedSignature = "" }
@@ -109,6 +124,7 @@ final class Engine {
             resendIfStale()
             return
         case .settling:
+            readCounterIfDue(ci, board: board)
             recorder.activeFrame(board: board, image: small, canStart: false)
             stableCount = 0
             return
@@ -154,6 +170,10 @@ final class Engine {
         liveCache = [:]
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
         let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+        // The game's hit count for the shot that just ended is still showing above the board.
+        if recorder.isRecordingShot, let v = NumberReader.readShotCounter(fullImage: full, board: board) {
+            recorder.noteGameDamage(v)
+        }
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
     }
 

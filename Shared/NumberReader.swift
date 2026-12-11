@@ -94,6 +94,42 @@ public enum NumberReader {
         return reading
     }
 
+    /// Reads the game's running count of hits, shown in large digits above the middle of the board while a shot
+    /// is going (and for a moment after). Returns nil when there's no number there (while aiming the game shows a
+    /// progress bar in that spot instead).
+    public static func readShotCounter(fullImage: CGImage, board: DetectedBoard) -> Int? {
+        let rect = counterRect(board: board, fullWidth: fullImage.width, fullHeight: fullImage.height)
+        guard rect.width > 20, rect.height > 10, let crop = fullImage.cropping(to: rect) else { return nil }
+        return readCounter(crop: crop)
+    }
+
+    /// Where the hit count sits in a full-size frame (top-left origin).
+    public static func counterRect(board: DetectedBoard, fullWidth: Int, fullHeight: Int) -> CGRect {
+        let f = Double(fullWidth) / Double(board.imageWidth)
+        let cell = board.cellSize * f
+        return CGRect(x: board.originX * f + 2.0 * cell, y: board.originY * f - 1.6 * cell,
+                      width: 4.0 * cell, height: 1.55 * cell).integral
+            .intersection(CGRect(x: 0, y: 0, width: fullWidth, height: fullHeight))
+    }
+
+    /// Reads the hit count from an image of just the area above the board.
+    public static func readCounter(crop: CGImage) -> Int? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        let handler = VNImageRequestHandler(cgImage: crop, options: [:])
+        do { try handler.perform([request]) } catch { return nil }
+        var best: (Int, CGFloat)? = nil
+        for obs in request.results ?? [] {
+            guard let cand = obs.topCandidates(1).first, cand.confidence >= 0.3 else { continue }
+            let digits = cand.string.lowercased().replacingOccurrences(of: "o", with: "0").filter { $0.isNumber }
+            guard !digits.isEmpty, digits.count <= 5, let v = Int(digits) else { continue }
+            let size = obs.boundingBox.height
+            if best == nil || size > best!.1 { best = (v, size) }   // the counter is the biggest text there
+        }
+        return best?.0
+    }
+
     /// Reads a single number from one square, after turning it grey and stretching its contrast.
     static func readOne(fullImage: CGImage, rect: CGRect) -> Int? {
         guard rect.width > 8, rect.height > 8, let crop = fullImage.cropping(to: rect) else { return nil }

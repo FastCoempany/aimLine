@@ -17,6 +17,10 @@ public struct PhysicsParams: Codable, Equatable {
     /// Shots where the player took the suggested shot, and how often the prediction held on those.
     public var followedShots: Int = 0
     public var followedAccuracy: Double?
+    /// How close the predicted total damage comes to the game's own count shown above the board (0...1).
+    public var gameCountAccuracy: Double?
+    /// Shots where the game's own damage count was read.
+    public var gameCountShots: Int?
     /// Special bricks whose effect has been worked out, matched on the board by their look.
     public var learnedSpecials: [LearnedSpecial] = []
     public init() {}
@@ -66,6 +70,8 @@ public struct TurnFacts: Codable {
     public var specials: [RecordedCell] = []
     /// Laser rings on the board before the shot (kind "laser-H", "laser-V" or "laser-HV").
     public var lasers: [RecordedCell]? = nil
+    /// The game's own count of hits for the shot (the number above the board while balls fly).
+    public var gameDamage: Int? = nil
 }
 
 public enum TurnAnalysis {
@@ -155,7 +161,8 @@ public enum TurnAnalysis {
                          newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps,
                          suggestedAngle: before.suggestedAngle,
                          followed: before.suggestedAngle.map { abs($0 - aim) <= 1 } ?? false,
-                         specials: before.cells.filter { $0.kind == "unknown" }, lasers: lasers)
+                         specials: before.cells.filter { $0.kind == "unknown" }, lasers: lasers,
+                         gameDamage: turn.gameDamage)
     }
 }
 
@@ -199,6 +206,24 @@ public enum Calibrator {
         return (right, facts.blocks.count)
     }
 
+    /// How close the predicted total damage is to the game's own count: 1 = exact, 0 = off by the whole count or more.
+    public static func damageCloseness(_ facts: TurnFacts, radius: Double, specials: [LearnedSpecial] = []) -> Double? {
+        guard let game = facts.gameDamage, game > 0 else { return nil }
+        let all = facts.blocks + facts.unreadBlocks
+        var input = SolverInput(cols: facts.cols, rows: facts.rows,
+                                blocks: all.map { SolverBlock(row: $0.r, col: $0.c, kind: kind($0.kind), hp: $0.hpBefore, hpKnown: true) },
+                                extraBalls: facts.rings.map { Vec2(Double($0[1]) + 0.5, Double($0[0]) + 0.5) },
+                                launchX: facts.launchX, ballRadius: radius, ballCount: min(facts.ballsBefore ?? 40, 250))
+        input.specials = facts.specials.map {
+            SolverSpecial(row: $0.r, col: $0.c, effect: LearnedSpecial.match($0.thumb, in: specials)?.effect)
+        }
+        input.lasers = (facts.lasers ?? []).map {
+            SolverLaser(row: $0.r, col: $0.c, horizontal: $0.kind.contains("H"), vertical: $0.kind.contains("V"))
+        }
+        let predicted = Solver.hits(input, angle: facts.aimAngle, balls: input.ballCount).reduce(0, +)
+        return max(0, 1 - Double(abs(predicted - game)) / Double(game))
+    }
+
     /// Picks the ball size that best explains the recent shots, keeps how believable every other size still is,
     /// and learns the flattest aims actually used. Shots where the suggestion was followed count three times.
     public static func fit(_ history: [TurnFacts], current: PhysicsParams) -> PhysicsParams {
@@ -214,6 +239,10 @@ public enum Calibrator {
                 let s = score(f, radius: r, specials: current.learnedSpecials)
                 let w = f.followed ? 3.0 : 1.0
                 right += w * Double(s.right); total += w * Double(s.total)
+                // The game's own hit count is exact, so it weighs as much as four blocks.
+                if let c = damageCloseness(f, radius: r, specials: current.learnedSpecials) {
+                    right += w * 4 * c; total += w * 4
+                }
             }
             accs.append(total > 0 ? right / total : 0)
         }
@@ -230,6 +259,9 @@ public enum Calibrator {
         for f in recent where f.followed {
             let s = score(f, radius: p.ballRadius, specials: current.learnedSpecials); followedRight += s.right; followedTotal += s.total
         }
+        let counted = recent.compactMap { damageCloseness($0, radius: p.ballRadius, specials: current.learnedSpecials) }
+        p.gameCountShots = counted.count
+        p.gameCountAccuracy = counted.isEmpty ? nil : counted.reduce(0, +) / Double(counted.count)
         p.followedShots = history.filter { $0.followed }.count
         p.followedAccuracy = followedTotal > 0 ? Double(followedRight) / Double(followedTotal) : nil
         // Angle limits: the flattest shots actually fired show how flat the game lets you aim.

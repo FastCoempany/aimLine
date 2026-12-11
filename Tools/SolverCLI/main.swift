@@ -54,6 +54,12 @@ if let want = try? String(contentsOfFile: args[1].replacingOccurrences(of: ".png
     if plan.ballCountWasRead && plan.ballCountShown == n { print("ball count \(n): OK") }
     else { print("FAIL: ball count should be \(n), read \(plan.ballCountWasRead ? String(plan.ballCountShown) : "nothing")"); exit(9) }
 }
+if let want = try? String(contentsOfFile: args[1].replacingOccurrences(of: ".png", with: ".counter"), encoding: .utf8),
+   let n = Int(want.trimmingCharacters(in: .whitespacesAndNewlines)) {
+    let got = NumberReader.readShotCounter(fullImage: full, board: board)
+    if got == n { print("hit count above the board \(n): OK") }
+    else { print("FAIL: hit count above the board should be \(n), read \(got.map(String.init) ?? "nothing")"); exit(10) }
+}
 print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
 let blockCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })

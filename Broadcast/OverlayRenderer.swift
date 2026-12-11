@@ -87,7 +87,8 @@ enum OverlayRenderer {
                 if learned.shotsLearned == 0 { learnText = "Learning starts after your first shot" }
                 else if let a = learned.accuracy { learnText = "Learned from \(learned.shotsLearned) shots · predicts \(Int((a * 100).rounded()))% of blocks" }
                 else { learnText = "Learned from \(learned.shotsLearned) shots · checking predictions after 3" }
-                draw(learnText + (learned.robust ? " · forgiving shots only" : ""), at: CGPoint(x: textX, y: 405), size: 22, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
+                let countText = learned.gameCountAccuracy.map { " · matches the game's hit count \(Int(($0 * 100).rounded()))%" } ?? ""
+                draw(learnText + countText + (learned.robust ? " · forgiving shots only" : ""), at: CGPoint(x: textX, y: 405), size: 22, weight: .regular, color: UIColor(white: 0.65, alpha: 1), width: textW)
             } else {
                 draw("No good shot found", at: CGPoint(x: textX, y: 30), size: 40, weight: .heavy, color: .white, width: textW)
             }
