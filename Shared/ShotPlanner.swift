@@ -61,6 +61,13 @@ public enum ShotPlanner {
         let reading = (readNumbers && !quick)
             ? NumberReader.read(fullImage: fullImage, board: board, detectScale: detectScale)
             : NumberReader.Reading(blockHP: [:], ballCount: nil)
+        // A number that couldn't be read is guessed from the numbers that could: the middle value, or the largest
+        // near the bottom, where guessing too low once made a block about to end the game look cheap.
+        let readHPs = reading.blockHP.values.sorted()
+        func guessHP(row: Int) -> Int {
+            guard !readHPs.isEmpty else { return unknownHP }
+            return row >= board.rows - 3 ? readHPs.last! : readHPs[readHPs.count / 2]
+        }
         var blocks: [SolverBlock] = []
         var extras: [Vec2] = []
         var lasers: [SolverLaser] = []
@@ -71,7 +78,7 @@ public enum ShotPlanner {
             let hp = reading.blockHP["\(c.row),\(c.col)"]
             // Odd-looking things without a number (power-up icons) are not walls.
             if c.kind == .unknown && hp == nil { continue }
-            blocks.append(SolverBlock(row: c.row, col: c.col, kind: c.kind, hp: hp ?? unknownHP, hpKnown: hp != nil))
+            blocks.append(SolverBlock(row: c.row, col: c.col, kind: c.kind, hp: hp ?? guessHP(row: c.row), hpKnown: hp != nil))
         }
         // Squares with a readable number are blocks even when they don't look like one (glowing special blocks).
         for (key, hp) in reading.extraBlocks {

@@ -74,6 +74,61 @@ public enum NumberReader {
                 }
             }
         }
+        // Second try, one square at a time, for blocks whose number wasn't read: a block glowing red near the
+        // bottom (the danger row) washes out its number for the whole-board pass. Each square is turned to grey and
+        // its contrast stretched so the dark digits stand out again.
+        let missing = blockKeys.filter { reading.blockHP[$0] == nil }.sorted { a, b in
+            (Int(a.split(separator: ",")[0]) ?? 0) > (Int(b.split(separator: ",")[0]) ?? 0)   // lowest rows first
+        }
+        for key in missing.prefix(10) {
+            let p = key.split(separator: ",").compactMap { Int($0) }
+            guard p.count == 2 else { continue }
+            let inset = cellFull * 0.08
+            let cellRect = CGRect(x: board.originX * f + Double(p[1]) * cellFull + inset,
+                                  y: board.originY * f + Double(p[0]) * cellFull + inset,
+                                  width: cellFull - 2 * inset, height: cellFull - 2 * inset).integral
+                .intersection(CGRect(x: 0, y: 0, width: fullImage.width, height: fullImage.height))
+            if let v = readOne(fullImage: fullImage, rect: cellRect) { reading.blockHP[key] = v }
+        }
         return reading
+    }
+
+    /// Reads a single number from one square, after turning it grey and stretching its contrast.
+    static func readOne(fullImage: CGImage, rect: CGRect) -> Int? {
+        guard rect.width > 8, rect.height > 8, let crop = fullImage.cropping(to: rect) else { return nil }
+        let w = 160, h = 160
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let raw = ctx.data else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = raw.bindMemory(to: UInt8.self, capacity: w * h)
+        // Stretch the middle 90% of brightness values to the full range.
+        var hist = [Int](repeating: 0, count: 256)
+        for i in 0..<(w * h) { hist[Int(px[i])] += 1 }
+        var lo = 0, hi = 255, acc = 0
+        for v in 0..<256 { acc += hist[v]; if acc > w * h / 20 { lo = v; break } }
+        acc = 0
+        for v in stride(from: 255, through: 0, by: -1) { acc += hist[v]; if acc > w * h / 20 { hi = v; break } }
+        if hi - lo > 10 {
+            for i in 0..<(w * h) {
+                let v = (Int(px[i]) - lo) * 255 / (hi - lo)
+                px[i] = UInt8(max(0, min(255, v)))
+            }
+        }
+        guard let img = ctx.makeImage() else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        let handler = VNImageRequestHandler(cgImage: img, options: [:])
+        do { try handler.perform([request]) } catch { return nil }
+        var best: (Int, Float)? = nil
+        for obs in request.results ?? [] {
+            guard let cand = obs.topCandidates(1).first else { continue }
+            let digits = cand.string.lowercased().replacingOccurrences(of: "o", with: "0").filter { $0.isNumber }
+            guard !digits.isEmpty, digits.count <= 4, let v = Int(digits), v > 0 else { continue }
+            if best == nil || cand.confidence > best!.1 { best = (v, cand.confidence) }
+        }
+        return best?.0
     }
 }

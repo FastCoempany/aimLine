@@ -38,6 +38,16 @@ let t0 = Date()
 guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale) else {
     print("FAIL: no launch point"); exit(3)
 }
+// Numbers this screenshot is known to show (TestBoards/<name>.hp: "row col number" per line).
+if let text = try? String(contentsOfFile: args[1].replacingOccurrences(of: ".png", with: ".hp"), encoding: .utf8) {
+    for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+        let p = line.split(separator: " ").compactMap { Int($0) }
+        guard p.count == 3 else { continue }
+        let b = plan.input.blocks.first { $0.row == p[0] && $0.col == p[1] }
+        if let b = b, b.hpKnown, b.hp == p[2] { print("number r\(p[0]) c\(p[1]) = \(p[2]): OK") }
+        else { print("FAIL: expected \(p[2]) at r\(p[0]) c\(p[1]), read \(b.map { $0.hpKnown ? String($0.hp) : "nothing" } ?? "no block")"); exit(8) }
+    }
+}
 print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
 print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
