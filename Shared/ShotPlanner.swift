@@ -63,9 +63,11 @@ public enum ShotPlanner {
             : NumberReader.Reading(blockHP: [:], ballCount: nil)
         var blocks: [SolverBlock] = []
         var extras: [Vec2] = []
+        var lasers: [SolverLaser] = []
         var board = board
         for c in board.cells {
             if c.kind == .extraBall { extras.append(Vec2(Double(c.col) + 0.5, Double(c.row) + 0.5)); continue }
+            if case .laser(let hz, let vt) = c.kind { lasers.append(SolverLaser(row: c.row, col: c.col, horizontal: hz, vertical: vt)); continue }
             let hp = reading.blockHP["\(c.row),\(c.col)"]
             // Odd-looking things without a number (power-up icons) are not walls.
             if c.kind == .unknown && hp == nil { continue }
@@ -86,6 +88,7 @@ public enum ShotPlanner {
         input.maxAngle = params.maxAngle
         if quick { input.angleStep = 1; input.ballCount = min(balls, 30) }
         input.robust = params.robust
+        input.lasers = lasers
         // Special bricks, with the effect learned for their look when there is one.
         if let thumb = thumb {
             input.specials = board.cells.filter { $0.kind == .unknown }.map { c in

@@ -101,7 +101,7 @@ enum OverlayRenderer {
                 let tl = CGPoint(x: x0, y: y0), tr = CGPoint(x: x0 + s, y: y0)
                 let br = CGPoint(x: x0 + s, y: y0 + s), bl = CGPoint(x: x0, y: y0 + s)
                 switch b.kind {
-                case .square, .unknown: pts = [tl, tr, br, bl]
+                case .square, .unknown, .starburst: pts = [tl, tr, br, bl]
                 case .triangle(let c):
                     switch c {
                     case .topLeft: pts = [tl, tr, bl]
@@ -109,11 +109,15 @@ enum OverlayRenderer {
                     case .bottomRight: pts = [tr, br, bl]
                     case .bottomLeft: pts = [tl, br, bl]
                     }
-                case .extraBall: pts = []
+                case .extraBall, .laser: pts = []
                 }
                 guard let first = pts.first else { continue }
                 path.move(to: first); pts.dropFirst().forEach { path.addLine(to: $0) }; path.close()
                 (b.hpKnown ? blockColor : unknownBlockColor).setFill(); path.fill()
+                if b.kind == .starburst {
+                    // Starburst: an orange frame so it stands out on the mini board.
+                    UIColor(red: 1, green: 0.62, blue: 0.1, alpha: 1).setStroke(); path.lineWidth = 3; path.stroke()
+                }
                 let label = b.hpKnown ? "\(b.hp)" : "?"
                 drawCentered(label, in: CGRect(x: x0, y: y0, width: s, height: s), size: cell * 0.36, color: UIColor(white: 0.95, alpha: 1))
             }
@@ -124,6 +128,17 @@ enum OverlayRenderer {
                 UIColor(white: 0.9, alpha: 1).setStroke()
                 let p = UIBezierPath(ovalIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)); p.lineWidth = 3; p.stroke()
                 drawCentered("+1", in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), size: cell * 0.26, color: .white)
+            }
+            // Laser rings: a pink circle with its bar(s).
+            for l in plan.input.lasers {
+                let c = CGPoint(x: (CGFloat(l.col) + 0.5) * cell, y: (CGFloat(l.row) + 0.5) * cell)
+                let r = cell * 0.32
+                UIColor(red: 1, green: 0.3, blue: 0.7, alpha: 1).setStroke()
+                let p = UIBezierPath(ovalIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)); p.lineWidth = 3; p.stroke()
+                let bar = UIBezierPath()
+                if l.horizontal { bar.move(to: CGPoint(x: c.x - r, y: c.y)); bar.addLine(to: CGPoint(x: c.x + r, y: c.y)) }
+                if l.vertical { bar.move(to: CGPoint(x: c.x, y: c.y - r)); bar.addLine(to: CGPoint(x: c.x, y: c.y + r)) }
+                UIColor(red: 1, green: 0.9, blue: 0.5, alpha: 1).setStroke(); bar.lineWidth = 2; bar.stroke()
             }
             // Shot line.
             if let r = plan.result, r.path.count >= 2 {

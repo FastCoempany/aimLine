@@ -26,6 +26,32 @@ public enum CellKind: Equatable {
     case extraBall
     /// Solid, but not a plain square, triangle or +ball ring (a special block). Treated as a square by the solver.
     case unknown
+    /// A numbered brick in a dashed frame. Each hit takes 1 off its number like any block; when the number runs out
+    /// it blows up and destroys every block on its row, its column and both diagonals.
+    case starburst
+    /// A pink ring with a bar across it. Balls fly through it, and every time one does, each block on its row
+    /// (horizontal bar) and/or its column (vertical bar) takes a hit. It stays on the board.
+    case laser(horizontal: Bool, vertical: Bool)
+
+    /// Things balls fly through rather than bounce off.
+    public var isItem: Bool {
+        switch self {
+        case .extraBall, .laser: return true
+        default: return false
+        }
+    }
+}
+
+/// A laser ring on the board.
+public struct SolverLaser {
+    public var row: Int
+    public var col: Int
+    public var horizontal: Bool
+    public var vertical: Bool
+    public var perPass: Double = 1
+    public init(row: Int, col: Int, horizontal: Bool, vertical: Bool) {
+        self.row = row; self.col = col; self.horizontal = horizontal; self.vertical = vertical
+    }
 }
 
 public struct SolverBlock {
@@ -66,6 +92,8 @@ public struct SolverInput {
     public var robust: Bool = false
     /// Special bricks on the board, with their learned effect when known.
     public var specials: [SolverSpecial] = []
+    /// Laser rings on the board.
+    public var lasers: [SolverLaser] = []
 }
 
 public struct ShotResult {
@@ -108,9 +136,9 @@ public enum Solver {
         ]
         let order: [Corner] = [.topLeft, .topRight, .bottomRight, .bottomLeft]
         switch b.kind {
-        case .square, .unknown: return order.map { corners[$0]! }
+        case .square, .unknown, .starburst: return order.map { corners[$0]! }
         case .triangle(let right): return order.filter { $0 != right.opposite }.map { corners[$0]! }
-        case .extraBall: return []
+        case .extraBall, .laser: return []
         }
     }
 
@@ -163,6 +191,26 @@ public enum Solver {
             let earliness = 1 - Double(ball) / Double(max(balls, 1))
             out.killScore += 1000 * rowWeight + 200 * earliness
         }
+        // One hit (or more) on a block. A starburst whose number runs out blows up: every block on its row, its
+        // column and both diagonals is destroyed, and another starburst caught in the blast blows up too.
+        func damage(_ bi: Int, _ amount: Int, _ ball: Int) {
+            guard hp[bi] > 0, amount > 0 else { return }
+            let d = min(amount, hp[bi])
+            hp[bi] -= d
+            out.hitsPerBlock[bi] += d
+            out.damage += d
+            guard hp[bi] == 0 else { return }
+            registerKill(bi, ball)
+            guard case .starburst = input.blocks[bi].kind else { return }
+            let r0 = input.blocks[bi].row, c0 = input.blocks[bi].col
+            for (dr, dc) in [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                var r = r0 + dr, c = c0 + dc
+                while r >= 0 && r < input.rows && c >= 0 && c < input.cols {
+                    if let other = blockAt[r * 100 + c], hp[other] > 0 { damage(other, hp[other], ball) }
+                    r += dr; c += dc
+                }
+            }
+        }
         func fire(_ j: Int, _ ball: Int) {
             out.specialPasses[j] += 1
             guard let eff = input.specials[j].effect else { return }
@@ -170,11 +218,19 @@ public enum Solver {
             for off in eff.offsets where off.count == 2 {
                 guard let bi = blockAt[(sp.row + off[0]) * 100 + sp.col + off[1]], hp[bi] > 0 else { continue }
                 extra[bi] += eff.perPass
-                while extra[bi] >= 1 && hp[bi] > 0 {
-                    extra[bi] -= 1; hp[bi] -= 1
-                    out.hitsPerBlock[bi] += 1; out.damage += 1
-                    if hp[bi] == 0 { registerKill(bi, ball) }
-                }
+                if extra[bi] >= 1 { let n = Int(extra[bi]); extra[bi] -= Double(n); damage(bi, n, ball) }
+            }
+        }
+        var laserExtra = [Double](repeating: 0, count: input.blocks.count)
+        let laserTargets: [[Int]] = input.lasers.map { l in
+            input.blocks.indices.filter { i in
+                (l.horizontal && input.blocks[i].row == l.row) || (l.vertical && input.blocks[i].col == l.col)
+            }
+        }
+        func fireLaser(_ j: Int, _ ball: Int) {
+            for bi in laserTargets[j] where hp[bi] > 0 {
+                laserExtra[bi] += input.lasers[j].perPass
+                if laserExtra[bi] >= 1 { let n = Int(laserExtra[bi]); laserExtra[bi] -= Double(n); damage(bi, n, ball) }
             }
         }
         let a = angle * .pi / 180
@@ -185,6 +241,7 @@ public enum Solver {
             var x = input.launchX, y = H - rad
             var dx = cos(a), dy = -sin(a)
             var passed = [Bool](repeating: false, count: input.specials.count)
+            var inLaser = [Bool](repeating: false, count: input.lasers.count)
             if recordPath && ball == 0 { out.path = [Vec2(x, y)] }
             for _ in 0..<maxBounces {
                 var best = Double.greatestFiniteMagnitude
@@ -234,8 +291,24 @@ public enum Solver {
                         if t < best && t > -0.45 { passed[j] = true; fire(j, ball) }
                     }
                 }
+                // A ball crossing a laser ring sets it off, once each time it flies through.
+                for j in 0..<input.lasers.count where !inLaser[j] {
+                    let c = Vec2(Double(input.lasers[j].col) + 0.5, Double(input.lasers[j].row) + 0.5)
+                    let fx = x - c.x, fy = y - c.y
+                    let bq = fx * dx + fy * dy
+                    let disc = bq * bq - (fx * fx + fy * fy - 0.4 * 0.4)
+                    if disc >= 0 {
+                        let t = -bq - disc.squareRoot()
+                        if t < best && t + 2 * disc.squareRoot() > 0 { inLaser[j] = true; fireLaser(j, ball) }
+                    }
+                }
                 if hit == -3 { break }
                 x += dx * best; y += dy * best
+                // Once the ball has left a ring it can set it off again on a later pass.
+                for j in 0..<input.lasers.count where inLaser[j] {
+                    let c = Vec2(Double(input.lasers[j].col) + 0.5, Double(input.lasers[j].row) + 0.5)
+                    if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y)).squareRoot() > 0.4 { inLaser[j] = false }
+                }
                 if recordPath && ball == 0 { out.path.append(Vec2(x, y)) }
                 if hit == -4 { break }
                 if hit == -1 { dx = -dx }
@@ -249,11 +322,8 @@ public enum Solver {
                     }
                     let d = dx * nx + dy * ny
                     dx -= 2 * d * nx; dy -= 2 * d * ny
-                    hp[e.block] -= 1
-                    out.hitsPerBlock[e.block] += 1
-                    out.damage += 1
-                    // Blocks within three rows of the bottom end the game soon: clearing them comes first.
-                    if hp[e.block] == 0 { registerKill(e.block, ball) }
+                    // Blocks within three rows of the bottom end the game soon: registerKill puts those first.
+                    damage(e.block, 1, ball)
                     // A numbered special brick goes off when a ball hits it.
                     for j in 0..<input.specials.count where !passed[j] && specialBlock[j] == e.block {
                         passed[j] = true; fire(j, ball)

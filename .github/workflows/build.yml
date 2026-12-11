@@ -12,20 +12,41 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Compile solver check tool
-        run: swiftc -O Shared/Solver.swift Shared/BoardDetector.swift Shared/NumberReader.swift Shared/ShotPlanner.swift Shared/BallTracker.swift Shared/TurnRecorder.swift Shared/Learning.swift Shared/GuideReader.swift Tools/SolverCLI/main.swift -o solvecli
-      - name: Compile and run learning checks
+      - name: Compile check tools
         run: |
-          swiftc -O Shared/Solver.swift Shared/BoardDetector.swift Shared/NumberReader.swift Shared/ShotPlanner.swift Shared/BallTracker.swift Shared/TurnRecorder.swift Shared/Learning.swift Shared/GuideReader.swift Tools/LearningCheck/main.swift -o learncheck
-          ./learncheck
-      - name: Run on test boards
+          swiftc -O Shared/*.swift Tools/SolverCLI/main.swift -o solvecli
+          swiftc -O Shared/*.swift Tools/LearningCheck/main.swift -o learncheck
+          swiftc -O Shared/*.swift Tools/VideoCheck/main.swift -o videocheck
+      - name: Run all checks
         run: |
           mkdir -p solver-output
+          status=0
+          { echo "commit $GITHUB_SHA"; date -u; } > report.txt
+          ./learncheck >> report.txt 2>&1 || status=1
           for f in TestBoards/*.png; do
-            echo "=== $f"
-            ./solvecli "$f" "solver-output/$(basename "$f")"
+            echo "=== $f" >> report.txt
+            ./solvecli "$f" "solver-output/$(basename "$f")" >> report.txt 2>&1 || { echo "FAILED: $f" >> report.txt; status=1; }
           done
+          ./videocheck TestVideos/expected.txt TestVideos/*.mp4 >> report.txt 2>&1 || status=1
+          echo "overall status $status" >> report.txt
+          cat report.txt
+          echo "$status" > status.txt
+      - name: Publish the report to the ci-results branch
+        if: always()
+        run: |
+          cp report.txt /tmp/report.txt
+          git config user.name "aimline-ci"; git config user.email "ci@aimline.invalid"
+          git fetch origin ci-results || true
+          git switch --orphan ci-results-new
+          git rm -rf --quiet . || true
+          cp /tmp/report.txt report.txt
+          git add report.txt
+          git commit -m "Check report for $GITHUB_SHA"
+          git push -f origin HEAD:ci-results
+      - name: Fail if a check failed
+        run: test "$(cat status.txt 2>/dev/null || echo 1)" = "0"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: solver-output
           path: solver-output

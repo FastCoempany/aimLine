@@ -32,9 +32,7 @@ final class Engine {
     private var lastStart = Date.distantPast
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
-    private var previousBlobs: [BallBlob] = []
-    private var motionFrames = 0             // consecutive frames with balls moving
-    private var lastMotion = Date.distantPast
+    private let tracker = ShotTracker()
     private var currentPlan: ShotPlanner.Plan?
     private var keptPlan: ShotPlanner.Plan?
     private var lastGuideAngle: Double?
@@ -100,34 +98,21 @@ final class Engine {
             send(OverlayRenderer.message("Looking for the board", "Switch to the game. If the game is open, this version may not recognise its colours yet."), state: "noboard")
             return
         }
-        // Balls in the air: several ball-shaped blobs that moved since the last frame. Things that sit still
-        // (power-up icons, glowing special blocks) don't count, and neither do the game's aim-guide markers.
-        let blockCells = Set(board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
-        let blobs = BallTracker.find(board: board, image: small, blockCells: blockCells)
-        // Moving = clearly shifted since the last frame and off the floor (the resting ball and the "x60" label
-        // sit on the floor; pulsing blocks and icons barely shift). Count blobs, not their estimated ball count.
-        let floorY = Double(board.rows) - 0.5
-        let moving = blobs.filter { b in
-            b.y < floorY && !previousBlobs.contains { abs($0.x - b.x) < 0.12 && abs($0.y - b.y) < 0.12 }
-        }
-        previousBlobs = blobs
-        motionFrames = moving.count >= 3 ? motionFrames + 1 : 0
-        let shotInAir = motionFrames >= 3 || (recorder.isRecordingShot && moving.count >= 3)
-        if shotInAir {
-            lastMotion = Date()
+        switch tracker.update(board: board, image: small, recording: recorder.isRecordingShot, now: Date()) {
+        case .inAir:
             // Only a real volley (5+ balls in the air) means the board will change; a few markers moving while
             // the player drags the aim must not throw away the current suggestion.
-            if moving.reduce(0, { $0 + $1.n }) >= 5 { solvedSignature = "" }
+            if tracker.movingBalls >= 5 { solvedSignature = "" }
             recorder.activeFrame(board: board, image: small)
             stableCount = 0
             resendIfStale()
             return
-        }
-        // A volley can bunch up for a moment: the shot only ends after 0.6 s with nothing moving.
-        if recorder.isRecordingShot && Date().timeIntervalSince(lastMotion) < 0.6 {
+        case .settling:
             recorder.activeFrame(board: board, image: small, canStart: false)
             stableCount = 0
             return
+        case .still:
+            break
         }
         guard board.launchX != nil else {
             send(OverlayRenderer.message("Can't see your ball", "If this window covers the bottom of the board, drag it lower."), state: "nolaunch")
@@ -163,7 +148,7 @@ final class Engine {
         onTarget = false
         liveCache = [:]
         send(OverlayRenderer.shot(plan, learned: params), state: "shot:\(sig):\(Date().timeIntervalSince1970)")
-        let restingCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+        let restingCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })
         recorder.boardAtRest(TurnRecorder.snapshot(plan: plan, image: small), blockCells: restingCells)
     }
 
@@ -171,7 +156,7 @@ final class Engine {
     /// when it does at least 95% as well as the best shot (staying green until it drops under 90%).
     private func liveAim(_ board: DetectedBoard) {
         guard let plan = currentPlan, let launch = plan.board.launchX, let best = plan.result else { resendIfStale(); return }
-        let blockCells = Set(plan.board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
+        let blockCells = Set(plan.board.cells.filter { !$0.kind.isItem && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
         guard let raw = GuideReader.angle(board: board, launchX: launch, blockCells: blockCells) else {
             if lastGuideAngle != nil {
                 lastGuideAngle = nil; guideReadings = []; onTarget = false

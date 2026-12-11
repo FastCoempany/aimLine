@@ -64,6 +64,8 @@ public struct TurnFacts: Codable {
     public var followed: Bool = false
     /// Special bricks on the board before the shot (unusual look, with or without a number).
     public var specials: [RecordedCell] = []
+    /// Laser rings on the board before the shot (kind "laser-H", "laser-V" or "laser-HV").
+    public var lasers: [RecordedCell]? = nil
 }
 
 public enum TurnAnalysis {
@@ -117,8 +119,10 @@ public enum TurnAnalysis {
 
         var blocks: [BlockOutcome] = [], unread: [BlockOutcome] = []
         var rings: [[Int]] = []
+        var lasers: [RecordedCell] = []
         for cell in before.cells {
             if cell.kind == "ring" { rings.append([cell.r, cell.c]); continue }
+            if cell.kind.hasPrefix("laser") { lasers.append(cell); continue }
             guard let hb = cell.hp else {
                 unread.append(BlockOutcome(r: cell.r, c: cell.c, kind: cell.kind, hpBefore: ShotPlanner.unknownHP, damage: 0))
                 continue
@@ -151,7 +155,7 @@ public enum TurnAnalysis {
                          newCells: after.cells.filter { $0.r < bestK }, ballColours: colours, framesPerSecond: fps,
                          suggestedAngle: before.suggestedAngle,
                          followed: before.suggestedAngle.map { abs($0 - aim) <= 1 } ?? false,
-                         specials: before.cells.filter { $0.kind == "unknown" })
+                         specials: before.cells.filter { $0.kind == "unknown" }, lasers: lasers)
     }
 }
 
@@ -166,6 +170,7 @@ public enum Calibrator {
         case "tri-TR": return .triangle(rightAngleAt: .topRight)
         case "tri-BR": return .triangle(rightAngleAt: .bottomRight)
         case "tri-BL": return .triangle(rightAngleAt: .bottomLeft)
+        case "burst": return .starburst
         default: return .square
         }
     }
@@ -179,6 +184,9 @@ public enum Calibrator {
                                 launchX: facts.launchX, ballRadius: radius, ballCount: min(facts.ballsBefore ?? 40, 250))
         input.specials = facts.specials.map {
             SolverSpecial(row: $0.r, col: $0.c, effect: LearnedSpecial.match($0.thumb, in: specials)?.effect)
+        }
+        input.lasers = (facts.lasers ?? []).map {
+            SolverLaser(row: $0.r, col: $0.c, horizontal: $0.kind.contains("H"), vertical: $0.kind.contains("V"))
         }
         let hits = Solver.hits(input, angle: facts.aimAngle, balls: input.ballCount)
         var right = 0

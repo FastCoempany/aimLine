@@ -16,18 +16,21 @@ def detect(img,cols=8):
     k=classify(img); h,w=k.shape
     colfrac=(k==1).mean(axis=0); cs=np.where(colfrac>0.25)[0]; x0,x1=cs.min(),cs.max()+1
     rowfrac=(k[:,x0:x1]==1).mean(axis=1); isb=rowfrac>0.25
-    best=(0,-1);s=-1
+    cell=(x1-x0)/cols
+    runs=[]; s0=-1
     for y in range(h+1):
         v= isb[y] if y<h else False
-        if v and s<0: s=y
-        elif not v and s>=0:
-            if y-1-s>best[1]-best[0]: best=(s,y-1)
-            s=-1
-    y1=best[1]+1
-    cell=(x1-x0)/cols
-    run_rows=int(round((y1-best[0])/cell))
-    rows=run_rows if run_rows>=9 else 10   # rows full of blocks break the run; the board is 10 rows
-    y0=int(round(y1-rows*cell))
+        if v and s0<0: s0=y
+        elif not v and s0>=0: runs.append((s0,y-1)); s0=-1
+    runs=[r for r in runs if (r[1]-r[0]+1)>=cell*0.4]
+    groups=[]
+    for r in runs:
+        if groups and r[0]-groups[-1][1] <= cell*3.2: groups[-1]=[groups[-1][0], r[1], groups[-1][2]+r[1]-r[0]+1]
+        else: groups.append([r[0], r[1], r[1]-r[0]+1])
+    best=max(groups,key=lambda g:g[2])
+    span=round((best[1]+1-best[0])/cell)
+    rows=10
+    y0=best[0]; y1=int(round(y0+rows*cell))
     def fr(code,a,b_,c,d): 
         sub=k[b_:d,a:c]; return (sub==code).mean() if sub.size else 0
     def frs(a,b_,c,d):

@@ -42,7 +42,7 @@ public enum NumberReader {
         guard let results = request.results else { return reading }
 
         let cellSmall = cellFull * s
-        let blockKeys = Set(board.cells.filter { $0.kind != .extraBall }.map { "\($0.row),\($0.col)" })
+        let blockKeys = Set(board.cells.filter { !$0.kind.isItem }.map { "\($0.row),\($0.col)" })
         var bestBallDistance = Double.greatestFiniteMagnitude
 
         for obs in results {

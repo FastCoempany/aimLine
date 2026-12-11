@@ -41,6 +41,8 @@ public enum CellKindCode {
         case .square: return "sq"
         case .extraBall: return "ring"
         case .unknown: return "unknown"
+        case .starburst: return "burst"
+        case .laser(let hz, let vt): return "laser-" + (hz ? "H" : "") + (vt ? "V" : "")
         case .triangle(let c):
             switch c {
             case .topLeft: return "tri-TL"
@@ -62,11 +64,15 @@ public final class TurnRecorder {
     public static let maxFrames = 2400
 
     public var onTurn: ((RecordedTurn) -> Void)?
+    /// Shots thrown away as too short or with too few balls (for checks).
+    public var onDrop: ((RecordedTurn) -> Void)?
+    /// The clock. The phone uses real time; the video check uses the video's own time.
+    public var now: () -> Date = { Date() }
     public var isRecordingShot: Bool { turn != nil }
 
     public init() {}
 
-    public static func snapshot(plan: ShotPlanner.Plan, image: PixelImage) -> RecordedBoard {
+    public static func snapshot(plan: ShotPlanner.Plan, image: PixelImage, time: Date = Date()) -> RecordedBoard {
         let board = plan.board
         var hpByKey: [String: Int] = [:]
         for b in plan.input.blocks where b.hpKnown { hpByKey["\(b.row),\(b.col)"] = b.hp }
@@ -74,7 +80,7 @@ public final class TurnRecorder {
             RecordedCell(r: c.row, c: c.col, kind: CellKindCode.code(c.kind), hp: hpByKey["\(c.row),\(c.col)"],
                          thumb: BallTracker.thumbnail(board: board, image: image, row: c.row, col: c.col))
         }
-        return RecordedBoard(time: Date().timeIntervalSince1970, rows: board.rows, cols: board.cols,
+        return RecordedBoard(time: time.timeIntervalSince1970, rows: board.rows, cols: board.cols,
                              launchX: board.launchX.map { ($0 * 100).rounded() / 100 },
                              ballCount: plan.ballCountWasRead ? plan.ballCountShown : nil,
                              cells: cells, suggestedAngle: plan.result?.angle)
@@ -87,33 +93,33 @@ public final class TurnRecorder {
             // Too short or too few balls to have been a real shot: drop it.
             let duration = t.frames.last?.t ?? 0
             let maxBalls = t.frames.map { $0.balls.reduce(0) { $0 + $1.n } }.max() ?? 0
-            if duration >= 1.0 && maxBalls >= 5 { onTurn?(t) }
+            if duration >= 1.0 && maxBalls >= 5 { onTurn?(t) } else { onDrop?(t) }
             turn = nil
         }
         resting = snap
         restingBlockCells = blockCells
-        lastActivity = Date()
+        lastActivity = now()
     }
 
     /// A frame in which balls (or the aim guide) are on the board.
     /// `canStart` is false for quiet frames, which only extend a shot already being recorded.
     public func activeFrame(board: DetectedBoard, image: PixelImage, canStart: Bool = true) {
         if turn == nil && !canStart { return }
-        lastActivity = Date()
+        lastActivity = now()
         if turn == nil {
             guard let before = resting else { return }
             turn = RecordedTurn(before: before, frames: [], after: nil, endedBy: "")
-            turnStart = Date()
+            turnStart = now()
         }
         guard var t = turn, t.frames.count < TurnRecorder.maxFrames else { return }
         let balls = BallTracker.find(board: board, image: image, blockCells: restingBlockCells)
-        t.frames.append(RecordedFrame(t: (Date().timeIntervalSince(turnStart) * 1000).rounded() / 1000, balls: balls))
+        t.frames.append(RecordedFrame(t: (now().timeIntervalSince(turnStart) * 1000).rounded() / 1000, balls: balls))
         turn = t
     }
 
     /// Ends a shot that never reached a readable board (for example the game ended or the user left).
     public func tick() {
-        guard var t = turn, Date().timeIntervalSince(lastActivity) > 20 else { return }
+        guard var t = turn, now().timeIntervalSince(lastActivity) > 20 else { return }
         t.endedBy = "timeout"
         onTurn?(t)
         turn = nil

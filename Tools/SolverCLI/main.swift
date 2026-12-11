@@ -18,6 +18,21 @@ guard let small = PixelImage(cgImage: full, targetWidth: detectWidth),
 let scale = Double(full.width) / Double(detectWidth)
 print("board origin=(\(board.originX),\(board.originY)) cell=\(board.cellSize) rows=\(board.rows) launchX=\(board.launchX.map { String($0) } ?? "nil") flying=\(board.flyingBallPixels)")
 for c in board.cells { print("  cell r\(c.row) c\(c.col) \(c.kind)") }
+// Special pieces this screenshot is known to hold (TestBoards/<name>.specials: "row col kind" per line).
+let specialsFile = args[1].replacingOccurrences(of: ".png", with: ".specials")
+if let text = try? String(contentsOfFile: specialsFile, encoding: .utf8) {
+    for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+        let p = line.split(separator: " ")
+        guard p.count == 3, let r = Int(p[0]), let c = Int(p[1]) else { continue }
+        let found = board.cells.first { $0.row == r && $0.col == c }.map { CellKindCode.code($0.kind) } ?? "nothing"
+        if found == String(p[2]) { print("special r\(r) c\(c) \(found): OK") }
+        else { print("FAIL: expected \(p[2]) at r\(r) c\(c), found \(found)"); exit(6) }
+    }
+    let unexpected = board.cells.filter { k in
+        switch k.kind { case .starburst, .laser: return !text.contains("\(k.row) \(k.col) ") ; default: return false }
+    }
+    if let u = unexpected.first { print("FAIL: unexpected \(CellKindCode.code(u.kind)) at r\(u.row) c\(u.col)"); exit(7) }
+}
 
 let t0 = Date()
 guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale) else {
@@ -26,7 +41,7 @@ guard let plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: sc
 print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
 print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
-let blockCells = Set(board.cells.filter { $0.kind != .extraBall }.map { $0.row * 100 + $0.col })
+let blockCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })
 let tracked = BallTracker.find(board: board, image: small, blockCells: blockCells)
 print("ball blobs:", tracked.count, "balls:", tracked.reduce(0) { $0 + $1.n })
 let snap = TurnRecorder.snapshot(plan: plan, image: small)
@@ -41,7 +56,7 @@ if emitted == nil { print("recorder drops a too-short shot: OK") }
 else { print("FAIL: recorder kept a one-frame shot"); exit(5) }
 if let json = try? JSONEncoder().encode(snap) { print("board snapshot bytes:", json.count, "cells:", snap.cells.count) }
 if let lx = board.launchX {
-    let cellsForGuide = Set(board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
+    let cellsForGuide = Set(board.cells.filter { !$0.kind.isItem && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
     print("GUIDE angle:", GuideReader.angle(board: board, launchX: lx, blockCells: cellsForGuide).map { String(format: "%.1f", $0) } ?? "none")
 }
 print("AIM:", plan.landmark?.text ?? "none", "| room for error ±", plan.result?.tolerance ?? -1)

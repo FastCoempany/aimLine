@@ -113,5 +113,35 @@ if let t = types.first, let learned = SpecialLearner.infer(t) {
     check(abs(learned.effect.perPass - 1) < 0.35, "works out about one hit per ball passing through")
 } else { check(false, "learned nothing about the special brick") }
 
+
+// Starburst: when its number runs out it destroys every block on its row, column and both diagonals.
+do {
+    var blocks = [SolverBlock(row: 5, col: 3, kind: .starburst, hp: 1, hpKnown: true)]
+    let targets = [(5, 0), (5, 7), (0, 3), (2, 0), (2, 6), (7, 1), (7, 5)]   // row, column, both diagonals
+    for (r, c) in targets { blocks.append(SolverBlock(row: r, col: c, kind: .square, hp: 500, hpKnown: true)) }
+    blocks.append(SolverBlock(row: 1, col: 1, kind: .square, hp: 500, hpKnown: true))   // on no line: survives
+    let inp = SolverInput(cols: 8, rows: 10, blocks: blocks, extraBalls: [], launchX: 3.5, ballRadius: 0.165, ballCount: 1)
+    let hits = Solver.hits(inp, angle: 90, balls: 1)
+    check(hits[0] == 1, "starburst takes the hit")
+    check((1...targets.count).allSatisfy { hits[$0] >= 500 }, "starburst blast destroys every block on its 8 lines")
+    check(hits.last! < 500, "starburst blast spares blocks off its lines")
+}
+// Laser ring: each ball flying through hits every block on its row (and/or column).
+do {
+    let blocks = [SolverBlock(row: 5, col: 0, kind: .square, hp: 2, hpKnown: true),
+                  SolverBlock(row: 5, col: 7, kind: .square, hp: 2, hpKnown: true),
+                  SolverBlock(row: 1, col: 6, kind: .square, hp: 50, hpKnown: true)]
+    var inp = SolverInput(cols: 8, rows: 10, blocks: blocks, extraBalls: [], launchX: 3.5, ballRadius: 0.165, ballCount: 1)
+    inp.lasers = [SolverLaser(row: 5, col: 3, horizontal: true, vertical: false)]
+    let hits = Solver.hits(inp, angle: 90, balls: 1)
+    print("laser row hits:", hits)
+    check(hits[0] == 2 && hits[1] == 2, "a ball through a sideways laser (up and back down) hits its row twice")
+    check(hits[2] == 0, "a sideways laser leaves other rows alone")
+    inp.lasers = [SolverLaser(row: 5, col: 3, horizontal: true, vertical: true)]
+    inp.blocks.append(SolverBlock(row: 9, col: 3, kind: .square, hp: 5, hpKnown: true))
+    inp.launchX = 2.5
+    let hits2 = Solver.hits(inp, angle: 80, balls: 1)
+    check(hits2[3] >= 1, "a cross laser also hits its column")
+}
 print(failures == 0 ? "ALL LEARNING CHECKS PASSED" : "\(failures) LEARNING CHECKS FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -151,12 +151,73 @@ public enum BoardDetector {
             frac(block, rx0, ry0, rx1, ry1) + frac(ring, rx0, ry0, rx1, ry1)
         }
 
+        // Special pieces, read from the real pixels of one square (learned from screen recordings of the game):
+        // a laser ring is pink, hollow, round, with a light bar across it (sideways, upright or both);
+        // a starburst brick has a coloured (dashed) frame on all four sides, a see-through middle and a white number.
+        func specialKind(_ cx0: Int, _ cy0: Int, _ s: Int) -> CellKind? {
+            guard s >= 10, cx0 >= 0, cy0 >= 0, cx0 + s <= w, cy0 + s <= h else { return nil }
+            let half = Double(s - 1) / 2
+            let q = s / 4, k = max(1, s / 18)
+            let lo = Int(Double(s) * 0.12), m = Int(Double(s) * 0.32), hi = Int(Double(s) * 0.88)
+            let band = max(2, Int(Double(s) * 0.14)), a = Int(Double(s) * 0.15), e = Int(Double(s) * 0.85)
+            var quad = [0, 0, 0, 0]
+            var centreN = 0, centreBoard = 0, centreWhite = 0
+            var hN = 0, hBar = 0, vN = 0, vBar = 0
+            var sideN = [0, 0, 0, 0], sideSolid = [0, 0, 0, 0]
+            func inSeg(_ v: Int) -> Bool { (v >= lo && v < m) || (v >= s - m && v < hi) }
+            for yy in 0..<s {
+                for xx in 0..<s {
+                    let i = (cy0 + yy) * w + cx0 + xx
+                    let b = Int(img.data[i * 4]), g = Int(img.data[i * 4 + 1]), r = Int(img.data[i * 4 + 2])
+                    let mx = max(r, max(g, b))
+                    let isBoard = kinds[i] == board
+                    let pink = r > 170 && b > 100 && g < 140 && r > g + 50
+                    let solidPx = mx > 90 && !isBoard
+                    let barPx = mx > 150 && !pink && g > 110
+                    if pink {
+                        let dy = Double(yy) - half, dx = Double(xx) - half
+                        let rr = (dx * dx + dy * dy).squareRoot() / Double(s)
+                        if rr > 0.3 && rr < 0.5 && dx != 0 && dy != 0 { quad[(dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1)] += 1 }
+                    }
+                    if yy >= q && yy < s - q && xx >= q && xx < s - q {
+                        centreN += 1
+                        if isBoard { centreBoard += 1 }
+                        if kinds[i] == white { centreWhite += 1 }
+                    }
+                    if abs(yy - s / 2) <= k && inSeg(xx) { hN += 1; if barPx { hBar += 1 } }
+                    if abs(xx - s / 2) <= k && inSeg(yy) { vN += 1; if barPx { vBar += 1 } }
+                    if xx >= a && xx < e {
+                        if yy < band { sideN[0] += 1; if solidPx { sideSolid[0] += 1 } }
+                        if yy >= s - band { sideN[1] += 1; if solidPx { sideSolid[1] += 1 } }
+                    }
+                    if yy >= a && yy < e {
+                        if xx < band { sideN[2] += 1; if solidPx { sideSolid[2] += 1 } }
+                        if xx >= s - band { sideN[3] += 1; if solidPx { sideSolid[3] += 1 } }
+                    }
+                }
+            }
+            let cb = Double(centreBoard) / Double(max(centreN, 1))
+            let cw = Double(centreWhite) / Double(max(centreN, 1))
+            if Double(quad.min() ?? 0) >= 0.008 * Double(s * s) && cb > 0.25 {
+                var horizontal = Double(hBar) / Double(max(hN, 1)) > 0.15
+                var vertical = Double(vBar) / Double(max(vN, 1)) > 0.15
+                if !horizontal && !vertical { horizontal = true; vertical = true }
+                return .laser(horizontal: horizontal, vertical: vertical)
+            }
+            let sides = (0..<4).map { Double(sideSolid[$0]) / Double(max(sideN[$0], 1)) }.min() ?? 0
+            if sides > 0.3 && cb > 0.2 && cb < 0.85 && cw > 0.03 { return .starburst }
+            return nil
+        }
+
         var cells: [DetectedCell] = []
         let cs = Int(cell)
         let m = Int(Double(cs) * 0.12)
         for r in 0..<rows {
             for c in 0..<columns {
                 let cx0 = Int(Double(x0) + Double(c) * cell), cy0 = Int(Double(y0) + Double(r) * cell)
+                if let special = specialKind(cx0, cy0, cs) {
+                    cells.append(DetectedCell(row: r, col: c, kind: special)); continue
+                }
                 if frac(ring, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03 && frac(white, cx0, cy0, cx0 + cs, cy0 + cs) > 0.03
                     && solid(cx0, cy0, cx0 + cs, cy0 + cs) < 0.45 {
                     cells.append(DetectedCell(row: r, col: c, kind: .extraBall)); continue
