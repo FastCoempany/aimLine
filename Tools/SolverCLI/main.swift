@@ -49,6 +49,11 @@ if let text = try? String(contentsOfFile: args[1].replacingOccurrences(of: ".png
     }
 }
 print("blocks:", plan.input.blocks.map { "r\($0.row)c\($0.col)=\($0.hp)\($0.hpKnown ? "" : "?")" }.joined(separator: " "))
+if let want = try? String(contentsOfFile: args[1].replacingOccurrences(of: ".png", with: ".balls"), encoding: .utf8),
+   let n = Int(want.trimmingCharacters(in: .whitespacesAndNewlines)) {
+    if plan.ballCountWasRead && plan.ballCountShown == n { print("ball count \(n): OK") }
+    else { print("FAIL: ball count should be \(n), read \(plan.ballCountWasRead ? String(plan.ballCountShown) : "nothing")"); exit(9) }
+}
 print("balls:", plan.ballCountShown, "simulated:", plan.input.ballCount, plan.ballCountWasRead ? "(read)" : "(default)")
 guard let r = plan.result else { print("FAIL: no result"); exit(4) }
 let blockCells = Set(board.cells.filter { !$0.kind.isItem }.map { $0.row * 100 + $0.col })

@@ -65,10 +65,11 @@ public enum NumberReader {
                 reading.extraBlocks[key] = value
                 continue
             }
-            // Ball count sits near the floor, close to the launcher.
-            if cy > (Double(board.rows) - 1.2) * cellSmall {
+            // Ball count sits on the floor next to the launcher, written "x60". Text below the board (AimLine's own
+            // window has numbers too) doesn't count, and a number with the "x" beats one without.
+            if cy > (Double(board.rows) - 1.2) * cellSmall && cy < (Double(board.rows) + 0.15) * cellSmall {
                 let lx = (board.launchX ?? Double(board.cols) / 2) * cellSmall
-                let d = abs(cx - lx)
+                let d = abs(cx - lx) - (hasX ? 10_000 : 0)
                 if d < bestBallDistance && value > 0 && value < 2000 {
                     bestBallDistance = d; reading.ballCount = value
                 }
