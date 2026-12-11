@@ -89,11 +89,11 @@ struct BrainPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("What it has learned").font(.headline)
             Text("\(brain.params.shotsLearned) shots learned" + (brain.params.accuracy.map { " · predicts \(Int(($0 * 100).rounded()))% of blocks" } ?? ""))
+                .font(.subheadline)
             if let c = brain.params.gameCountAccuracy {
                 Text("Predicted damage matches the game's own hit count \(Int((c * 100).rounded()))% (\(brain.params.gameCountShots ?? 0) shots)")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-                .font(.subheadline)
             Text(String(format: "Ball size %.2f of a square · aims allowed %.0f° to %.0f°", brain.params.ballRadius, brain.params.minAngle, brain.params.maxAngle))
                 .font(.footnote).foregroundStyle(.secondary)
             if brain.rules.turns > 0 {
