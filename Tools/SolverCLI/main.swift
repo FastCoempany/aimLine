@@ -36,9 +36,10 @@ rec.onTurn = { emitted = $0 }
 rec.boardAtRest(snap, blockCells: blockCells)
 rec.activeFrame(board: board, image: small)
 rec.boardAtRest(snap, blockCells: blockCells)
-if let e = emitted, let json = try? JSONEncoder().encode(e) {
-    print("turn log bytes:", json.count, "frames:", e.frames.count, "cells:", e.before.cells.count, "unknown cells:", e.before.cells.filter { $0.kind == "unknown" }.count)
-} else { print("FAIL: recorder emitted nothing"); exit(5) }
+// A one-frame "shot" is too short to be real and must be dropped, not learned from.
+if emitted == nil { print("recorder drops a too-short shot: OK") }
+else { print("FAIL: recorder kept a one-frame shot"); exit(5) }
+if let json = try? JSONEncoder().encode(snap) { print("board snapshot bytes:", json.count, "cells:", snap.cells.count) }
 if let lx = board.launchX {
     let cellsForGuide = Set(board.cells.filter { $0.kind != .extraBall && $0.kind != .unknown }.map { $0.row * 100 + $0.col })
     print("GUIDE angle:", GuideReader.angle(board: board, launchX: lx, blockCells: cellsForGuide).map { String(format: "%.1f", $0) } ?? "none")
