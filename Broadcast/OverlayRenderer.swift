@@ -74,7 +74,10 @@ enum OverlayRenderer {
                 let stats = plan.quick ? "Quick answer · reading the numbers…" : "Hits \(r.damage) · clears \(r.kills) · +ball \(r.pickups) · \(ballsText)"
                 let conf = plan.confidence >= 0.97 ? "97%+ sure this is the best shot"
                     : String(format: "%.0f%% sure this is the best shot", plan.confidence * 100)
-                if plan.bottomLeft > 0 {
+                if let r = plan.result, plan.bottomLeft == 0, Solver.outcome(plan.input, angle: r.angle).setsUpBonus {
+                    draw("Sets up the 180-ball bonus", at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
+                         color: UIColor(red: 1, green: 0.4, blue: 0.85, alpha: 1), width: textW)
+                } else if plan.bottomLeft > 0 {
                     // Honest warning: nothing clears the block about to land on the floor.
                     draw(plan.bottomLeft == 1 ? "No shot clears the bottom block" : "No shot clears the bottom blocks",
                          at: CGPoint(x: textX, y: 300), size: 26, weight: .bold, color: UIColor(red: 1, green: 0.35, blue: 0.3, alpha: 1), width: textW)

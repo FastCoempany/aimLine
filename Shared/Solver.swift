@@ -116,6 +116,8 @@ public struct ShotOutcome {
     public var score: Double
     public var damage: Int
     public var kills: Int
+    /// The shot leaves every block in the top 3 rows, so the game drops 3 rows and gives 180 balls next turn.
+    public var setsUpBonus = false
 }
 
 struct Edge {
@@ -168,6 +170,8 @@ public enum Solver {
         var kills = 0
         var pickups = 0
         var killScore = 0.0
+        /// Value of leaving the board so high that the game drops 3 rows and gives 180 balls next turn.
+        var bonusSetup = 0.0
         var path: [Vec2] = []
         var hitsPerBlock: [Int] = []
         var specialPasses: [Int] = []
@@ -338,6 +342,10 @@ public enum Solver {
                 }
             }
         }
+        // From 360 logged shots on Dec 11: when every block left sits in the top 3 rows, the game always drops 3
+        // rows and hands over 180 balls next turn; with the lowest block in the 4th row it does so about half the time.
+        let lowest = input.blocks.indices.filter { hp[$0] > 0 && !input.blocks[$0].kind.isItem }.map { input.blocks[$0].row }.max() ?? -1
+        out.bonusSetup = lowest <= 2 ? 4000 : lowest == 3 ? 2000 : 0
         return out
     }
 
@@ -370,12 +378,14 @@ public enum Solver {
         return (o.hitsPerBlock, o.specialPasses)
     }
 
-    static func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore }
+    static func scoreOf(_ o: SimOutcome) -> Double { Double(o.damage) + 300 * Double(o.pickups) + o.killScore + o.bonusSetup }
 
     /// Predicted result of a full volley at one angle.
     public static func outcome(_ input: SolverInput, angle: Double) -> ShotOutcome {
         let o = simulate(input, edges: buildEdges(input), angle: angle, balls: input.ballCount, recordPath: false)
-        return ShotOutcome(score: scoreOf(o), damage: o.damage, kills: o.kills)
+        var r = ShotOutcome(score: scoreOf(o), damage: o.damage, kills: o.kills)
+        r.setsUpBonus = o.bonusSetup >= 4000
+        return r
     }
 
     public static func solve(_ input: SolverInput) -> ShotResult? {
