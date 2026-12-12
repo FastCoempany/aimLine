@@ -342,8 +342,9 @@ public enum Solver {
                 }
             }
         }
-        // From 360 logged shots on Dec 11: when every block left sits in the top 3 rows, the game always drops 3
-        // rows and hands over 180 balls next turn; with the lowest block in the 4th row it does so about half the time.
+        // From 548 logged shots on Dec 11: when every block left sits in the top 3 rows, the game usually drops 3
+        // rows and hands over 180 balls next turn; with the lowest block in the 4th row, about half the time; lower
+        // than that, almost never.
         let lowest = input.blocks.indices.filter { hp[$0] > 0 && !input.blocks[$0].kind.isItem }.map { input.blocks[$0].row }.max() ?? -1
         out.bonusSetup = lowest <= 2 ? 4000 : lowest == 3 ? 2000 : 0
         return out

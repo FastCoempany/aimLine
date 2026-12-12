@@ -75,7 +75,7 @@ enum OverlayRenderer {
                 let conf = plan.confidence >= 0.97 ? "97%+ sure this is the best shot"
                     : String(format: "%.0f%% sure this is the best shot", plan.confidence * 100)
                 if let r = plan.result, plan.bottomLeft == 0, Solver.outcome(plan.input, angle: r.angle).setsUpBonus {
-                    draw("Sets up the 180-ball bonus", at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
+                    draw("Likely sets up the 180-ball bonus", at: CGPoint(x: textX, y: 300), size: 26, weight: .bold,
                          color: UIColor(red: 1, green: 0.4, blue: 0.85, alpha: 1), width: textW)
                 } else if plan.bottomLeft > 0 {
                     // Honest warning: nothing clears the block about to land on the floor.
