@@ -1,0 +1,690 @@
+commit bac169ce396dfa879b9ab590a44a1e6d15ecbc05
+Sat Dec 12 16:27:07 UTC 2026
+fitted radius 0.21 accuracy 1.0 minAngle 14.536295412223236
+PASS calibration finds the true ball size (0.21)
+PASS predicts the made-up shots it learned from
+PASS learns the flattest angle actually used
+aim 60.00000000000001 rows dropped 3 damage [20, 30] colours ["pink": 1]
+PASS reads the aim angle from the first frames
+PASS sees that 3 rows dropped
+PASS works out damage per block, including destroyed ones
+PASS records the +185 ball jump
+PASS keeps the look of a new special block
+PASS counts ball colours
+PASS measures the reading speed (12.5 frames/sec in this made-up shot)
+PASS learned state saves and loads (933 bytes)
+PASS most belief goes to the true ball size
+PASS switches to precise shots once predictions are good
+confidence with learned physics 0.9525418926021143 with nothing learned 0.7777777777777777 candidates [27.75, 24.0, 116.0, 133.0, 30.0]
+PASS confidence is not lower once the physics is learned
+PASS keeps several candidate shots for the self-check
+special set off in 41 of 120 made-up shots; types seen: 1
+learned: hits its row offsets [[0, -3], [0, -2], [0, 3], [0, 4]] per pass 1.0
+PASS groups the icon as one type
+PASS works out that it hits its row
+PASS finds the right squares
+PASS works out about one hit per ball passing through
+PASS starburst takes the hit
+PASS starburst blast destroys every block on its 8 lines
+PASS starburst blast spares blocks off its lines
+laser row hits: [2, 2, 0]
+PASS a ball through a sideways laser (up and back down) hits its row twice
+PASS a sideways laser leaves other rows alone
+PASS a cross laser also hits its column
+ALL LEARNING CHECKS PASSED
+=== TestBoards/board1.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=5.034013605442177 flying=4773
+  cell r1 c3 square
+  cell r2 c2 square
+  cell r2 c3 square
+  cell r2 c6 extraBall
+  cell r3 c2 square
+  cell r3 c3 square
+  cell r4 c3 square
+  cell r4 c4 triangle(rightAngleAt: solvecli.Corner.topLeft)
+  cell r5 c1 unknown
+  cell r5 c2 square
+  cell r5 c3 unknown
+  cell r5 c4 square
+  cell r5 c5 unknown
+  cell r5 c6 square
+blocks: r1c3=5 r2c2=34 r2c3=11 r3c2=73 r3c3=17 r4c3=36 r4c4=100 r5c2=34? r5c4=34? r5c6=34?
+balls: 40 simulated: 40 (default)
+ball blobs: 28 balls: 43
+recorder drops a too-short shot: OK
+board snapshot bytes: 12785 cells: 14
+GUIDE angle: 43.3
+AIM: Aim at the left wall, 4 squares up | room for error ± 0.0
+QUICK angle=170.0 time=0.01s aim: Aim at the left wall, 1 square up
+danger rows after best shot: 
+BEST angle=141.2 dmg=244 kills=6 pickups=1 time=4.31s
+OK
+=== TestBoards/board10_side_laser.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=1.4324324324324325 flying=1201
+  cell r1 c0 square
+  cell r1 c4 laser(horizontal: true, vertical: false)
+  cell r1 c5 square
+  cell r1 c7 square
+  cell r2 c1 extraBall
+  cell r2 c4 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c0 square
+  cell r3 c1 square
+  cell r3 c2 square
+  cell r3 c4 square
+  cell r3 c5 square
+  cell r4 c1 square
+  cell r4 c2 square
+  cell r4 c3 square
+  cell r4 c5 triangle(rightAngleAt: solvecli.Corner.topLeft)
+  cell r4 c6 square
+  cell r5 c6 square
+  cell r5 c7 square
+  cell r6 c7 square
+  cell r8 c1 square
+  cell r9 c0 unknown
+  cell r9 c1 unknown
+  cell r9 c2 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r9 c3 unknown
+  cell r9 c4 unknown
+  cell r9 c5 unknown
+  cell r9 c6 unknown
+  cell r9 c7 unknown
+special r1 c4 laser-H: OK
+blocks: r1c0=40 r1c5=40 r1c7=20 r2c4=60 r2c5=140 r2c6=120 r2c7=50 r3c0=20 r3c1=160 r3c2=20 r3c4=134 r3c5=110 r4c1=57 r4c2=45 r4c3=84 r4c5=24 r4c6=12 r5c6=25 r5c7=106 r6c7=12 r8c1=48 r9c2=160?
+balls: 40 simulated: 40 (default)
+ball blobs: 4 balls: 5
+recorder drops a too-short shot: OK
+board snapshot bytes: 28248 cells: 31
+GUIDE angle: 30.4
+AIM: Aim at the block in row 10, column 3 (triangle), left side | room for error ± 3.0
+QUICK angle=21.5 time=0.02s aim: Aim at the block in row 10, column 3 (triangle), left side
+danger rows after best shot: r8c1 48->0 r9c2 160->108
+BEST angle=22.8 dmg=198 kills=4 pickups=0 time=3.58s
+OK
+=== TestBoards/board11_red_glow_106.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=0.6409674981103552 flying=929
+  cell r1 c0 square
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c3 square
+  cell r2 c1 starburst
+  cell r2 c2 square
+  cell r2 c3 square
+  cell r2 c4 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 laser(horizontal: false, vertical: true)
+  cell r3 c0 square
+  cell r3 c4 laser(horizontal: true, vertical: false)
+  cell r3 c5 square
+  cell r3 c7 square
+  cell r4 c1 extraBall
+  cell r4 c4 square
+  cell r4 c5 square
+  cell r4 c6 square
+  cell r4 c7 square
+  cell r5 c0 square
+  cell r5 c1 square
+  cell r5 c2 square
+  cell r5 c4 square
+  cell r5 c5 square
+  cell r6 c1 square
+  cell r6 c2 square
+  cell r6 c3 square
+  cell r6 c4 square
+  cell r6 c5 triangle(rightAngleAt: solvecli.Corner.topLeft)
+  cell r6 c6 square
+  cell r7 c6 square
+  cell r7 c7 square
+  cell r8 c7 square
+special r2 c1 burst: OK
+special r2 c7 laser-V: OK
+special r3 c4 laser-H: OK
+number r8 c7 = 106: OK
+number r7 c7 = 110: OK
+number r7 c6 = 70: OK
+number r6 c2 = 6: OK
+blocks: r1c0=120 r1c1=150 r1c2=120 r1c3=130 r2c1=80 r2c2=90 r2c3=120 r2c4=90 r2c5=90 r2c6=150 r3c0=40 r3c5=40 r3c7=20 r4c4=60 r4c5=140 r4c6=120 r4c7=50 r5c0=14 r5c1=160 r5c2=20 r5c4=150 r5c5=110 r6c1=61 r6c2=6 r6c3=110 r6c4=50 r6c5=160 r6c6=20 r7c6=70 r7c7=110 r8c7=106
+ball count 60: OK
+balls: 60 simulated: 60 (read)
+ball blobs: 3 balls: 3
+recorder drops a too-short shot: OK
+board snapshot bytes: 31019 cells: 34
+GUIDE angle: 9.1
+AIM: Aim at the 160 block (triangle), bottom-right corner | room for error ± 0.0
+QUICK angle=43.0 time=0.02s aim: Aim at the block in row 7, column 4, bottom, middle
+danger rows after best shot: r7c6 70->0 r7c7 110->46 r8c7 106->106
+BEST angle=30.0 dmg=360 kills=2 pickups=0 time=1.88s
+OK
+=== TestBoards/board12_hit_count.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=6.891891891891892 flying=6187
+  cell r1 c0 square
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c3 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r1 c4 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c0 square
+  cell r4 c5 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r5 c7 extraBall
+  cell r7 c0 triangle(rightAngleAt: solvecli.Corner.topRight)
+  cell r7 c1 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+blocks: r1c0=70 r1c1=70? r1c2=49 r1c3=70 r1c4=50 r2c5=80 r2c6=126 r2c7=62 r3c0=29 r4c5=70? r7c0=126? r7c1=126?
+hit count above the board 47: OK
+balls: 40 simulated: 40 (default)
+ball blobs: 33 balls: 53
+recorder drops a too-short shot: OK
+board snapshot bytes: 11890 cells: 13
+GUIDE angle: 157.8
+AIM: Aim at the right wall, 2 squares up | room for error ± 1.0
+QUICK angle=18.2 time=0.01s aim: Aim at the right wall, 0.5 squares up
+danger rows after best shot: r7c0 126->126 r7c1 126->126
+BEST angle=64.8 dmg=180 kills=1 pickups=1 time=3.15s
+OK
+=== TestBoards/board13_turning_lasers.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=5.864864864864865 flying=1
+  cell r0 c1 starburst
+  cell r0 c2 square
+  cell r0 c3 square
+  cell r0 c4 square
+  cell r0 c5 square
+  cell r0 c6 square
+  cell r0 c7 laser(horizontal: false, vertical: true)
+  cell r1 c0 square
+  cell r1 c4 laser(horizontal: true, vertical: false)
+  cell r1 c5 square
+  cell r1 c7 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c0 square
+  cell r3 c1 square
+  cell r3 c4 square
+  cell r3 c5 square
+  cell r6 c7 square
+special r0 c1 burst: OK
+special r0 c7 laser-V: OK
+special r1 c4 laser-H: OK
+blocks: r0c1=80 r0c2=90 r0c3=120 r0c4=90 r0c5=90 r0c6=150 r1c0=40 r1c5=40 r1c7=20 r2c5=133 r2c6=120 r2c7=50 r3c0=55 r3c1=86 r3c4=85 r3c5=57 r6c7=146
+balls: 40 simulated: 40 (default)
+ball blobs: 2 balls: 2
+recorder drops a too-short shot: OK
+board snapshot bytes: 17367 cells: 19
+GUIDE angle: none
+AIM: Aim at the right wall, 2 squares up | room for error ± 0.0
+QUICK angle=115.2 time=0.02s aim: Aim at the block in row 1, column 2, bottom-right corner
+danger rows after best shot: 
+BEST angle=39.8 dmg=530 kills=4 pickups=0 time=1.41s
+OK
+=== TestBoards/board14_hit_count_pink.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=7.264057160608885 flying=1784
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c3 square
+  cell r1 c4 square
+  cell r1 c6 square
+  cell r2 c4 square
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c1 square
+  cell r3 c3 square
+  cell r3 c4 square
+  cell r3 c6 square
+  cell r3 c7 square
+  cell r4 c1 square
+  cell r4 c2 unknown
+  cell r4 c3 unknown
+  cell r4 c4 unknown
+  cell r4 c5 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r4 c6 square
+  cell r5 c0 square
+  cell r5 c1 square
+  cell r5 c2 square
+  cell r5 c3 unknown
+  cell r5 c4 triangle(rightAngleAt: solvecli.Corner.topRight)
+  cell r5 c5 triangle(rightAngleAt: solvecli.Corner.topRight)
+  cell r5 c7 square
+  cell r7 c0 square
+  cell r7 c1 square
+blocks: r1c1=160 r1c2=60 r1c3=120 r1c4=50 r1c6=20 r2c4=30 r2c6=90 r2c7=110 r3c1=110 r3c3=60 r3c4=20 r3c6=40 r3c7=160 r4c1=70 r4c4=30 r4c5=60? r4c6=30 r5c0=34 r5c1=100 r5c2=60? r5c3=100 r5c4=60? r5c5=60? r5c7=146 r7c0=20 r7c1=2
+hit count above the board 1103: OK
+balls: 40 simulated: 40 (default)
+ball blobs: 14 balls: 14
+recorder drops a too-short shot: OK
+board snapshot bytes: 25533 cells: 28
+GUIDE angle: 55.0
+AIM: Aim at the 100 block, bottom-right corner | room for error ± 3.0
+QUICK angle=146.5 time=0.03s aim: Aim at the block in row 6, column 2, bottom-right corner
+danger rows after best shot: r7c0 20->0 r7c1 2->0
+BEST angle=145.0 dmg=84 kills=2 pickups=0 time=4.14s
+OK
+=== TestBoards/board15_pink_180.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=3.8378378378378377 flying=2
+  cell r1 c0 square
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r2 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r2 c1 square
+  cell r2 c2 square
+  cell r2 c3 square
+  cell r3 c0 square
+  cell r3 c2 square
+  cell r3 c3 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r3 c4 square
+  cell r4 c0 square
+blocks: r1c0=20 r1c1=80 r1c2=130 r2c0=120 r2c1=100 r2c2=150 r2c3=30 r3c0=80 r3c2=60 r3c3=70 r3c4=50 r4c0=68
+ball count 180: OK
+balls: 180 simulated: 180 (read)
+ball blobs: 0 balls: 0
+recorder drops a too-short shot: OK
+board snapshot bytes: 11029 cells: 12
+GUIDE angle: none
+AIM: Aim at the 80 block, right side | room for error ± 0.0
+QUICK angle=16.0 time=0.01s aim: Aim at the right wall, 1.5 squares up
+danger rows after best shot: 
+BEST angle=112.2 dmg=448 kills=6 pickups=0 time=1.58s
+OK
+=== TestBoards/board2_with_window.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=3.517151541467651 flying=105
+  cell r1 c0 square
+  cell r1 c2 square
+  cell r1 c4 square
+  cell r5 c0 square
+  cell r5 c2 square
+blocks: r1c0=60 r1c2=20 r1c4=7 r5c0=80 r5c2=39
+balls: 60 simulated: 60 (read)
+ball blobs: 1 balls: 1
+recorder drops a too-short shot: OK
+board snapshot bytes: 4649 cells: 5
+GUIDE angle: none
+AIM: Aim at the right wall, 2 squares up | room for error ± 1.25
+QUICK angle=140.5 time=0.01s aim: Aim at the left wall, 3 squares up
+danger rows after best shot: 
+BEST angle=24.0 dmg=121 kills=3 pickups=0 time=1.65s
+OK
+=== TestBoards/board3_colours_pink_ball.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=5.650089161878343 flying=1884
+  cell r1 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r2 c0 square
+  cell r2 c2 square
+  cell r2 c3 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r2 c4 square
+  cell r3 c0 square
+  cell r3 c2 square
+  cell r3 c4 square
+  cell r3 c5 square
+  cell r3 c6 square
+  cell r3 c7 square
+  cell r4 c0 square
+blocks: r1c0=120 r1c1=100 r1c2=150 r2c0=80 r2c2=60 r2c3=70 r2c4=50 r3c0=90 r3c2=120 r3c4=40 r3c5=120 r3c6=130 r3c7=80 r4c0=90?
+balls: 180 simulated: 180 (read)
+ball blobs: 1 balls: 3
+recorder drops a too-short shot: OK
+board snapshot bytes: 12841 cells: 14
+GUIDE angle: 134.8
+AIM: Aim at the right wall, 1.5 squares up | room for error ± 1.0
+QUICK angle=125.5 time=0.02s aim: Aim at the block in row 4, column 1, right side
+danger rows after best shot: 
+BEST angle=32.5 dmg=710 kills=7 pickups=0 time=2.43s
+OK
+=== TestBoards/board4_game_guide_left_wall.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=1.3299319727891157 flying=1979
+  cell r1 c0 square
+  cell r1 c2 square
+  cell r1 c4 square
+  cell r1 c6 square
+  cell r2 c1 square
+  cell r2 c2 starburst
+  cell r2 c4 square
+  cell r2 c7 square
+  cell r3 c1 square
+  cell r3 c3 square
+  cell r3 c7 triangle(rightAngleAt: solvecli.Corner.topLeft)
+  cell r4 c1 square
+  cell r4 c6 laser(horizontal: true, vertical: true)
+  cell r5 c0 square
+  cell r5 c1 square
+  cell r5 c2 square
+  cell r5 c3 square
+  cell r5 c5 square
+  cell r5 c6 square
+  cell r5 c7 square
+  cell r6 c5 square
+  cell r6 c6 square
+special r2 c2 burst: OK
+special r4 c6 laser-HV: OK
+blocks: r1c0=60 r1c2=20 r1c4=70 r1c6=60 r2c1=40 r2c2=60 r2c4=60 r2c7=50 r3c1=30 r3c3=90 r3c7=20 r4c1=60 r5c0=100 r5c1=31 r5c2=90 r5c3=100 r5c5=70 r5c6=30 r5c7=10 r6c5=30 r6c6=40
+balls: 60 simulated: 60 (read)
+ball blobs: 3 balls: 3
+recorder drops a too-short shot: OK
+board snapshot bytes: 20113 cells: 22
+GUIDE angle: 121.7
+AIM: Aim at the left wall, 1 square up | room for error ± 0.0
+QUICK angle=46.0 time=0.05s aim: Aim at the block in row 7, column 6, top-left corner
+danger rows after best shot: 
+BEST angle=147.5 dmg=780 kills=11 pickups=0 time=1.95s
+OK
+=== TestBoards/board5_danger_row.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(3.0,136.0) cell=36.75 rows=10 launchX=6.859616573902288 flying=565
+  cell r1 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c3 square
+  cell r2 c3 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r3 c5 square
+  cell r3 c6 square
+  cell r3 c7 square
+  cell r8 c0 square
+blocks: r1c0=120 r1c1=100 r1c2=150 r1c3=30 r2c3=18 r3c5=55 r3c6=78 r3c7=54 r8c0=1
+balls: 60 simulated: 60 (read)
+ball blobs: 1 balls: 32
+recorder drops a too-short shot: OK
+board snapshot bytes: 8299 cells: 9
+GUIDE angle: 171.2
+AIM: Aim at the 1 block, right side | room for error ± 3.0
+QUICK angle=164.0 time=0.01s aim: Aim at the block in row 9, column 1, top-right corner
+danger rows after best shot: r8c0 1->0
+BEST angle=166.5 dmg=165 kills=3 pickups=0 time=1.87s
+OK
+=== TestBoards/board6_lasers_starburst.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=1.5810810810810811 flying=1210
+  cell r1 c0 square
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c3 square
+  cell r2 c1 starburst
+  cell r2 c2 square
+  cell r2 c3 square
+  cell r2 c4 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 laser(horizontal: false, vertical: true)
+  cell r3 c0 square
+  cell r3 c4 laser(horizontal: true, vertical: false)
+  cell r3 c5 square
+  cell r3 c7 square
+  cell r4 c1 extraBall
+  cell r4 c4 square
+  cell r4 c5 square
+  cell r4 c6 square
+  cell r4 c7 square
+  cell r5 c0 square
+  cell r5 c1 square
+  cell r5 c2 square
+  cell r5 c4 square
+  cell r5 c5 square
+  cell r6 c3 square
+  cell r6 c6 square
+  cell r7 c7 square
+  cell r8 c7 square
+  cell r9 c0 unknown
+  cell r9 c1 unknown
+  cell r9 c2 unknown
+  cell r9 c3 unknown
+  cell r9 c4 unknown
+  cell r9 c5 unknown
+  cell r9 c6 unknown
+  cell r9 c7 unknown
+special r2 c1 burst: OK
+special r2 c7 laser-V: OK
+special r3 c4 laser-H: OK
+blocks: r1c0=120 r1c1=150 r1c2=120 r1c3=130 r2c1=80 r2c2=90 r2c3=120 r2c4=90 r2c5=90 r2c6=150 r3c0=40 r3c5=40 r3c7=20 r4c4=60 r4c5=140 r4c6=120 r4c7=50 r5c0=17 r5c1=160 r5c2=20 r5c4=74 r5c5=110 r6c3=9 r6c6=12 r7c7=106 r8c7=70
+balls: 40 simulated: 40 (default)
+ball blobs: 1 balls: 1
+recorder drops a too-short shot: OK
+board snapshot bytes: 33699 cells: 37
+GUIDE angle: 99.1
+AIM: Aim at the 70 block, bottom-left corner | room for error ± 1.0
+QUICK angle=34.8 time=0.03s aim: Aim at the block in row 7, column 7, bottom-left corner
+danger rows after best shot: r7c7 106->82 r8c7 70->14
+BEST angle=12.0 dmg=217 kills=3 pickups=1 time=3.94s
+OK
+=== TestBoards/board7_cross_laser.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=4.0 flying=1721
+  cell r1 c1 square
+  cell r1 c2 starburst
+  cell r1 c4 square
+  cell r1 c7 square
+  cell r2 c1 square
+  cell r2 c3 square
+  cell r2 c7 triangle(rightAngleAt: solvecli.Corner.topLeft)
+  cell r3 c1 square
+  cell r3 c6 laser(horizontal: true, vertical: true)
+  cell r4 c0 square
+  cell r4 c1 square
+  cell r4 c2 square
+  cell r4 c3 square
+  cell r4 c5 square
+  cell r4 c6 square
+  cell r4 c7 square
+  cell r5 c5 square
+  cell r5 c6 square
+special r1 c2 burst: OK
+special r3 c6 laser-HV: OK
+blocks: r1c1=40 r1c2=60 r1c4=6 r1c7=50 r2c1=30 r2c3=90 r2c7=20 r3c1=60 r4c0=100 r4c1=30 r4c2=90 r4c3=100 r4c5=70 r4c6=30 r4c7=10 r5c5=30 r5c6=100
+balls: 60 simulated: 60 (read)
+ball blobs: 0 balls: 0
+recorder drops a too-short shot: OK
+board snapshot bytes: 16471 cells: 18
+GUIDE angle: 86.1
+AIM: Aim at the right wall, 4.5 squares up | room for error ± 0.0
+QUICK angle=150.2 time=0.02s aim: Aim at the left wall, 2.5 squares up
+danger rows after best shot: 
+BEST angle=47.0 dmg=749 kills=14 pickups=0 time=1.63s
+OK
+=== TestBoards/board8_blue_starburst.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=5.4324324324324325 flying=109
+  cell r1 c1 square
+  cell r1 c3 square
+  cell r1 c4 square
+  cell r1 c5 square
+  cell r1 c6 square
+  cell r1 c7 square
+  cell r2 c1 square
+  cell r2 c3 square
+  cell r2 c5 square
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c0 square
+  cell r3 c1 square
+  cell r3 c2 square
+  cell r3 c7 square
+  cell r4 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r4 c3 square
+  cell r4 c4 square
+  cell r4 c5 starburst
+  cell r4 c6 square
+  cell r4 c7 square
+  cell r5 c0 square
+  cell r5 c1 square
+  cell r5 c2 square
+  cell r6 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r6 c1 square
+  cell r8 c6 square
+  cell r8 c7 square
+  cell r9 c0 unknown
+  cell r9 c1 unknown
+  cell r9 c2 unknown
+  cell r9 c3 unknown
+  cell r9 c4 unknown
+  cell r9 c5 unknown
+  cell r9 c6 unknown
+  cell r9 c7 unknown
+special r4 c5 burst: OK
+blocks: r1c1=110 r1c3=60 r1c4=20 r1c5=50 r1c6=40 r1c7=160 r2c1=70 r2c3=60 r2c5=90 r2c6=30 r2c7=100 r3c0=40 r3c1=100 r3c2=140 r3c7=160 r4c0=80 r4c3=30 r4c4=90 r4c5=10 r4c6=60 r4c7=20 r5c0=19 r5c1=79 r5c2=67 r6c0=94 r6c1=7 r8c6=66 r8c7=20
+balls: 40 simulated: 40 (default)
+ball blobs: 0 balls: 0
+recorder drops a too-short shot: OK
+board snapshot bytes: 32808 cells: 36
+GUIDE angle: 169.1
+AIM: Aim at the 20 block, bottom, middle | room for error ± 1.0
+QUICK angle=81.2 time=0.02s aim: Aim at the block in row 5, column 6, bottom-right corner
+danger rows after best shot: r8c6 66->0 r8c7 20->0
+BEST angle=16.5 dmg=742 kills=13 pickups=0 time=4.08s
+OK
+=== TestBoards/board9_green_starburst.png
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+board origin=(2.0,136.0) cell=37.0 rows=10 launchX=2.972972972972973 flying=102
+  cell r1 c0 square
+  cell r1 c1 square
+  cell r1 c2 square
+  cell r1 c7 square
+  cell r2 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r2 c3 square
+  cell r2 c4 square
+  cell r2 c5 starburst
+  cell r2 c6 square
+  cell r2 c7 square
+  cell r3 c0 square
+  cell r3 c1 square
+  cell r3 c2 square
+  cell r4 c0 triangle(rightAngleAt: solvecli.Corner.bottomRight)
+  cell r4 c1 square
+  cell r4 c2 square
+  cell r4 c3 square
+  cell r5 c0 square
+  cell r5 c2 square
+  cell r5 c3 triangle(rightAngleAt: solvecli.Corner.bottomLeft)
+  cell r5 c4 square
+  cell r6 c5 square
+  cell r6 c6 square
+  cell r6 c7 square
+special r2 c5 burst: OK
+blocks: r1c0=40 r1c1=100 r1c2=140 r1c7=160 r2c0=80 r2c3=90 r2c4=150 r2c5=70 r2c6=60 r2c7=20 r3c0=20 r3c1=80 r3c2=130 r4c0=120 r4c1=100 r4c2=150 r4c3=30 r5c0=29 r5c2=60 r5c3=64 r5c4=42 r6c5=42 r6c6=82 r6c7=19
+balls: 180 simulated: 180 (read)
+ball blobs: 0 balls: 0
+recorder drops a too-short shot: OK
+board snapshot bytes: 21948 cells: 24
+GUIDE angle: none
+AIM: Aim at the right wall, 3 squares up | room for error ± 1.0
+QUICK angle=37.0 time=0.02s aim: Aim at the block in row 7, column 7, bottom, middle
+danger rows after best shot: 
+BEST angle=28.2 dmg=1083 kills=14 pickups=0 time=1.64s
+OK
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+=== rec_07-44-17.mp4
+    0.25s settled board 10x8|6.5|1,0,square;1,2,square;1,4,squar specials: none
+    8.47s settled board 10x8|3.5|1,0,square;1,2,square;1,4,squar specials: none
+   36.75s settled board 10x8|7.0|1,5,square;1,6,square;1,7,squar specials: none
+   38.02s settled board 10x8|7.0|1,0,square;1,2,square;1,3,trian specials: none
+   51.45s settled board 10x8|5.0|2,5,square;2,6,square specials: none
+   51.70s bonus balls raining in (not a shot)
+   55.40s settled board 10x8|5.0|1,0,triangle(rightAngleAt: vide specials: burst@r1c5
+  bonus-ball rain seen 1 time(s)
+  SHOT     start 0.25s, 5.90s long, 355 frames, up to 94 balls, ended by board
+  SHOT     start 8.47s, 24.68s long, 1482 frames, up to 107 balls, ended by board
+  SHOT     start 38.02s, 11.87s long, 713 frames, up to 155 balls, ended by board
+  frames 3387, read 2671, settled boards 6, shots kept 3, dropped 0
+  shot count matches the recording (3): OK
+=== rec_23-28-41.mp4
+    5.02s settled board 10x8|5.5|1,1,square;1,3,square;1,4,squar specials: none
+    5.78s settled board 10x8|5.5|1,1,square;1,3,square;1,4,squar specials: burst@r4c5
+  bonus-ball rain seen 0 time(s)
+  frames 603, read 267, settled boards 2, shots kept 0, dropped 0, one shot still in the air at the end
+  shot count matches the recording (0): OK
+=== rec_23-29-07.mp4
+    0.27s settled board 10x8|1.5|3,1,square;3,2,square;3,3,squar specials: burst@r8c5
+    1.98s settled board 10x8|4.0|1,1,square;1,2,starburst;1,4,sq specials: burst@r1c2 laser-HV@r3c6
+   19.22s settled board 10x8|5.0|4,0,square;4,1,square;4,2,squar specials: laser-HV@r3c6
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 1.98s, 11.65s long, 700 frames, up to 117 balls, ended by board
+  dropped  start 0.27s, 0.63s long, 39 frames, up to 125 balls, ended by board
+  frames 1201, read 778, settled boards 3, shots kept 1, dropped 1
+  shot count matches the recording (1): OK
+=== rec_23-35-43.mp4
+    0.25s bonus balls raining in (not a shot)
+    1.03s settled board 10x8|5.0|4,0,square;4,1,square;4,2,squar specials: laser-HV@r3c6
+    1.53s bonus balls raining in (not a shot)
+    6.97s settled board 10x8|5.0|1,0,square;1,2,square;1,4,squar specials: none
+   15.00s settled board 10x8|4.0|1,0,square;1,2,square;1,4,squar specials: none
+   26.47s settled board 10x8|1.0|1,0,square;1,2,square;1,3,trian specials: none
+   36.28s settled board 10x8|1.5|1,0,triangle(rightAngleAt: vide specials: none
+  bonus-ball rain seen 2 time(s)
+  SHOT     start 6.97s, 7.22s long, 434 frames, up to 120 balls, ended by board
+  SHOT     start 15.00s, 8.40s long, 505 frames, up to 92 balls, ended by board
+  SHOT     start 26.47s, 8.50s long, 511 frames, up to 149 balls, ended by board
+  frames 2870, read 2084, settled boards 5, shots kept 3, dropped 0, one shot still in the air at the end
+  shot count matches the recording (3): OK
+=== rec_23-36-39.mp4
+    0.25s settled board 10x8|3.0|1,0,square;1,1,square;1,2,squar specials: burst@r2c5
+    3.83s settled board 10x8|3.0|1,0,square;1,1,square;1,2,squar specials: burst@r2c5 laser-V@r6c0 laser-H@r7c0 laser-HV@r8c1 laser-HV@r9c2
+   17.08s settled board 10x8|3.0|1,1,square;1,3,square;1,5,squar specials: burst@r3c5
+   25.08s settled board 10x8|5.5|1,1,square;1,3,square;1,4,squar specials: burst@r4c5
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 3.83s, 11.37s long, 683 frames, up to 162 balls, ended by board
+  SHOT     start 17.08s, 6.40s long, 385 frames, up to 212 balls, ended by board
+  frames 2166, read 1605, settled boards 4, shots kept 2, dropped 0, one shot still in the air at the end
+  shot count matches the recording (2): OK
+=== rec_23-37-23.mp4
+    0.25s settled board 10x8|1.0|1,1,square;1,4,square;1,5,squar specials: burst@r5c5
+    2.00s settled board 10x8|4.5|1,1,square;1,4,square;1,5,squar specials: burst@r5c5
+    2.75s settled board 10x8|1.5|1,1,square;1,4,square;1,5,squar specials: burst@r5c5
+   12.73s settled board 10x8|1.0|1,1,square;1,2,square;1,3,squar specials: none
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 2.75s, 9.90s long, 577 frames, up to 462 balls, ended by board
+  frames 774, read 611, settled boards 4, shots kept 1, dropped 0
+  shot count matches the recording (1): OK
+=== rec_23-37-44.mp4
+    0.25s settled board 10x8|1.0|1,1,square;1,2,square;1,3,squar specials: none
+   17.67s settled board 10x8|6.5|1,1,square;1,2,square;1,3,squar specials: none
+   19.47s settled board 10x8|6.5|1,0,square;1,1,square;1,2,squar specials: none
+   21.47s settled board 10x8|6.5|1,0,square;1,1,square;1,2,squar specials: none
+   21.97s settled board 10x8|6.5|1,0,square;1,1,square;1,2,squar specials: none
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 0.25s, 11.60s long, 697 frames, up to 134 balls, ended by board
+  frames 1465, read 863, settled boards 5, shots kept 1, dropped 0, one shot still in the air at the end
+  shot count matches the recording (1): OK
+=== rec_23-38-16.mp4
+    0.25s settled board 10x8|7.0|1,4,square;1,5,square;1,6,squar specials: none
+   11.75s settled board 10x8|1.0|1,0,square;1,5,square;1,7,squar specials: laser-H@r1c4
+   13.27s settled board 10x8|1.5|1,0,square;1,5,square;1,7,squar specials: laser-H@r1c4
+   21.35s settled board 10x8|7.5|1,0,square;1,5,square;1,7,squar specials: laser-H@r1c4
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 0.25s, 5.68s long, 342 frames, up to 163 balls, ended by board
+  SHOT     start 13.27s, 7.00s long, 421 frames, up to 122 balls, ended by board
+  frames 1344, read 810, settled boards 4, shots kept 2, dropped 0
+  shot count matches the recording (2): OK
+=== rec_23-38-49.mp4
+    2.52s settled board 10x8|1.5|1,0,square;1,1,square;1,2,squar specials: burst@r2c1 laser-HV@r2c7 laser-H@r3c4
+    9.73s settled board 10x8|1.0|1,3,unknown;1,4,unknown;3,1,squ specials: none
+   10.52s settled board 10x8|1.0|1,3,unknown;1,4,unknown;3,1,squ specials: none
+   11.52s settled board 10x8|2.0|1,1,square;1,2,starburst;1,4,sq specials: burst@r1c2 laser-HV@r3c6
+  bonus-ball rain seen 0 time(s)
+  SHOT     start 2.52s, 6.40s long, 382 frames, up to 501 balls, ended by board
+  frames 751, read 415, settled boards 4, shots kept 1, dropped 0
+  shot count matches the recording (1): OK
+ALL VIDEO CHECKS PASSED
+=== TestLogs/turns-2026-12-11.jsonl.gz
+shots in log: 558, analysed: 548, with the game's hit count: 352
+fitted ball size 0.165, predicts 60% of blocks, matches the game's hit count 55%
+prediction vs game hit count at the aim you fired: median off by 41%, within 10% on 75 of 352 shots
+shots where you followed the suggestion (within 1°): 30, average game hit count 562
+shots where you didn't: 322, average game hit count 396; the model predicted 284 for your shot and 438 for its suggestion
+  the suggestion was predicted better on 219, worse on 86, about the same on 17
+rows dropped 0: lowest surviving block row -> shots: -1:3 1:4 2:3 3:9 4:18 5:35 6:19 7:18 8:5
+rows dropped 1: lowest surviving block row -> shots: -1:1 1:1 2:5 3:14 4:52 5:104 6:120 7:77
+rows dropped 2: lowest surviving block row -> shots: -1:5 2:4 3:2 5:3 6:2
+rows dropped 3: lowest surviving block row -> shots: 1:5 2:15 3:20 5:2 6:1
+rows dropped 4: lowest surviving block row -> shots: 2:1
+overall status 0
