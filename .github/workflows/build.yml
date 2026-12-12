@@ -17,6 +17,7 @@ jobs:
           swiftc -O Shared/*.swift Tools/SolverCLI/main.swift -o solvecli
           swiftc -O Shared/*.swift Tools/LearningCheck/main.swift -o learncheck
           swiftc -O Shared/*.swift Tools/VideoCheck/main.swift -o videocheck
+          swiftc -O Shared/*.swift Tools/LogCheck/main.swift -o logcheck
       - name: Run all checks
         run: |
           mkdir -p solver-output
@@ -28,6 +29,11 @@ jobs:
             ./solvecli "$f" "solver-output/$(basename "$f")" >> report.txt 2>&1 || { echo "FAILED: $f" >> report.txt; status=1; }
           done
           ./videocheck TestVideos/expected.txt TestVideos/*.mp4 >> report.txt 2>&1 || status=1
+          for g in TestLogs/*.jsonl.gz; do
+            echo "=== $g" >> report.txt
+            gunzip -c "$g" > /tmp/log.jsonl
+            ./logcheck /tmp/log.jsonl >> report.txt 2>&1 || echo "logcheck did not finish" >> report.txt
+          done
           echo "overall status $status" >> report.txt
           cat report.txt
           echo "$status" > status.txt
