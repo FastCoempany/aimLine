@@ -33,6 +33,7 @@ final class Engine {
     private var fastMode = false   // set while a shot is being recorded; read under `lock`
     private var params = PhysicsParams()   // learned by the app; only touched on `queue`
     private let tracker = ShotTracker()
+    private var lastBallCount: Int?
     private var lastCounterRead = Date.distantPast
 
     /// While a shot is going, read the game's own hit count above the board about twice a second.
@@ -153,7 +154,7 @@ final class Engine {
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
         let scale = Double(full.width) / Double(Engine.detectWidth)
         guard var plan = ShotPlanner.plan(fullImage: full, board: board, detectScale: scale, params: params,
-                                          thumb: { r, c in BallTracker.thumbnail(board: board, image: small, row: r, col: c) }) else { return }
+                                          lastBallCount: lastBallCount, thumb: { r, c in BallTracker.thumbnail(board: board, image: small, row: r, col: c) }) else { return }
         // Stick with the suggestion already given for this same board unless the new one is clearly (>5%) better:
         // two very different shots often score almost the same, and tiny reading changes must not flip between them.
         if let old = keptPlan, old.board.signature == sig, let oldShot = old.result, let newShot = plan.result,
@@ -161,6 +162,7 @@ final class Engine {
             let oldNow = Solver.outcome(plan.input, angle: oldShot.angle).score
             if newShot.rawScore <= 1.05 * oldNow { plan = old }
         }
+        if plan.ballCountWasRead { lastBallCount = plan.ballCountShown }
         keptPlan = plan
         solvedSignature = sig
         currentPlan = plan

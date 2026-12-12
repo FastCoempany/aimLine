@@ -58,6 +58,7 @@ public enum ShotPlanner {
 
     public static func plan(fullImage: CGImage, board: DetectedBoard, detectScale: Double, readNumbers: Bool = true,
                             params: PhysicsParams = PhysicsParams(), quick: Bool = false,
+                            lastBallCount: Int? = nil,
                             thumb: ((Int, Int) -> String)? = nil) -> Plan? {
         guard let launch = board.launchX else { return nil }
         let reading = (readNumbers && !quick)
@@ -90,7 +91,14 @@ public enum ShotPlanner {
             blocks.append(SolverBlock(row: parts[0], col: parts[1], kind: .unknown, hp: hp, hpKnown: true))
             board.cells.append(DetectedCell(row: parts[0], col: parts[1], kind: .unknown))
         }
-        let balls = reading.ballCount ?? defaultBallCount
+        // The "x60" under the launcher is often unreadable (blank) or loses its 0 ("6"). The game never gives fewer
+        // than 10 balls here, so fall back to the last good count; after a 180-ball bonus turn that means 60.
+        var balls = reading.ballCount ?? 0
+        var countRead = reading.ballCount != nil
+        if balls < 10 {
+            countRead = false
+            if let last = lastBallCount { balls = last > 100 ? 60 : last } else { balls = defaultBallCount }
+        }
         var input = SolverInput(cols: board.cols, rows: board.rows, blocks: blocks, extraBalls: extras,
                                 launchX: launch, ballRadius: params.ballRadius, ballCount: min(balls, 200))
         input.minAngle = params.minAngle
@@ -106,7 +114,7 @@ public enum ShotPlanner {
         }
         let result = Solver.solve(input)
         let mark = result.flatMap { AimLandmark.describe(input, path: $0.path) }
-        var plan = Plan(board: board, input: input, result: result, ballCountWasRead: reading.ballCount != nil,
+        var plan = Plan(board: board, input: input, result: result, ballCountWasRead: countRead,
                         ballCountShown: balls, landmark: mark, quick: quick)
         if let r = result, !quick { plan.confidence = confidence(input: input, result: r, params: params) }
         if let r = result {

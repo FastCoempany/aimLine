@@ -124,6 +124,12 @@ public final class TurnRecorder {
     /// largest reading is the shot's total.
     public func noteGameDamage(_ value: Int) {
         guard var t = turn else { return }
+        // A shot can't do more damage than the board holds: a bigger number is something else on screen (the coin
+        // total once read as 4300 while a menu was up).
+        let known = t.before.cells.compactMap { $0.hp }
+        let unknown = t.before.cells.filter { $0.hp == nil && !$0.kind.hasPrefix("laser") && $0.kind != "ring" }.count
+        let most = known.reduce(0, +) + unknown * (known.max() ?? 100)
+        guard Double(value) <= Double(most) * 1.3 + 100 else { return }
         t.gameDamage = max(t.gameDamage ?? 0, value)
         turn = t
     }
