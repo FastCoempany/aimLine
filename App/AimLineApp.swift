@@ -135,9 +135,13 @@ struct RecorderPanel: View {
                 .font(.subheadline).foregroundStyle(.secondary)
             Text("Every shot is also saved as a backup in the Files app under On My iPhone → AimLine. You don't need to send these anywhere.")
                 .font(.footnote).foregroundStyle(.secondary)
-            if !logs.allFiles.isEmpty {
-                ShareLink(items: logs.allFiles) { Label("Send recordings", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.bordered)
+            // One button per day, newest first. Sharing them all at once let some apps take only the oldest file.
+            ForEach(logs.allFiles, id: \.self) { url in
+                ShareLink(item: url) {
+                    Label("Send " + url.lastPathComponent.replacingOccurrences(of: "aimline-turns-", with: "")
+                            .replacingOccurrences(of: ".jsonl", with: ""), systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
             }
         }
     }

@@ -20,7 +20,7 @@ final class LogStore: ObservableObject {
     var allFiles: [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("aimline-turns-") }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }   // newest day first
     }
 
     func append(_ line: Data) {
